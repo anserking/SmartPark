@@ -21,6 +21,8 @@ type Props = {
   disabled?: boolean;
   /** Names the field in screen-reader labels, e.g. "destinations" or "starting places". */
   subject: string;
+  /** Keep the label for screen readers only (the field has its own visible context). */
+  hideLabel?: boolean;
   children?: ReactNode;
 };
 
@@ -36,6 +38,7 @@ export default function PlaceAutocomplete({
   bias,
   disabled = false,
   subject,
+  hideLabel = false,
   children,
 }: Props) {
   const id = useId();
@@ -123,7 +126,7 @@ export default function PlaceAutocomplete({
 
   return (
     <div className={`sp-field ${className}`}>
-      <label htmlFor={`${id}-input`} className="sp-field-label">
+      <label htmlFor={`${id}-input`} className={`sp-field-label${hideLabel ? ' sr-only' : ''}`}>
         {label}
       </label>
       <div className="sp-input-wrap">

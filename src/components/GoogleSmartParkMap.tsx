@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from 'next-themes';
+import { Layers, LocateFixed, Minus, Plus } from 'lucide-react';
 
-import { createPin } from '@/components/map/pins';
+import {
+  createDestinationPin,
+  createParkingPin,
+  createUserPin,
+  type UserMode,
+} from '@/components/map/pins';
 import {
   DEFAULT_MAP_CENTER,
   MAP_ID,
   loadMapLibraries,
   type MapLibraries,
 } from '@/lib/googleMaps';
+import { formatDistance } from '@/lib/format';
 import { useNavigationStore } from '@/stores/navigationStore';
 import type { Coordinate, ParkingRecommendation } from '@/types/smartpark';
 import '@/styles/map.css';
@@ -33,6 +40,8 @@ type Props = {
   selectedSpotId: string | null;
   onSelectSpot: (spot: ParkingRecommendation) => void;
   onMapClick?: (location: Coordinate) => void;
+  /** Parking option hovered or focused in the list; its pin is emphasised. */
+  highlightedSpotId?: string | null;
   /** Pixels at the top of the map covered by floating UI; routes are framed below it. */
   topInset?: number;
 };
@@ -44,12 +53,17 @@ export default function GoogleSmartParkMap({
   selectedSpotId,
   onSelectSpot,
   onMapClick,
+  highlightedSpotId = null,
   topInset = 0,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [libraries, setLibraries] = useState<MapLibraries | null>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [satellite, setSatellite] = useState(false);
+  const satelliteRef = useRef(satellite);
+  satelliteRef.current = satellite;
+  const pinElementsRef = useRef(new Map<string, HTMLElement>());
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -64,10 +78,18 @@ export default function GoogleSmartParkMap({
   const selectedDestination = useNavigationStore((state) => state.selectedDestination);
   const selectedParking = useNavigationStore((state) => state.selectedParking);
   const status = useNavigationStore((state) => state.status);
+  const vehicleType = useNavigationStore((state) => state.vehicleType);
   const route = useNavigationStore((state) =>
     state.status === 'walking' ? state.walkingRoute : state.drivingRoute,
   );
   const destinationId = selectedDestination?.id ?? null;
+  // Vehicle while driving, walker once parked; a plain dot while still planning.
+  const userMode: UserMode =
+    status === 'driving'
+      ? vehicleType
+      : status === 'parked' || status === 'walking' || status === 'arrived'
+        ? 'walk'
+        : 'idle';
 
   useEffect(() => {
     let cancelled = false;
@@ -98,9 +120,12 @@ export default function GoogleSmartParkMap({
       colorScheme: isDark
         ? libraries.core.ColorScheme.DARK
         : libraries.core.ColorScheme.LIGHT,
+      mapTypeId: satelliteRef.current ? 'hybrid' : 'roadmap',
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
+      zoomControl: false,
+      cameraControl: false,
       clickableIcons: false,
     });
     setMap(instance);
@@ -113,6 +138,10 @@ export default function GoogleSmartParkMap({
       element.remove();
     };
   }, [libraries, isDark]);
+
+  useEffect(() => {
+    map?.setMapTypeId(satellite ? 'hybrid' : 'roadmap');
+  }, [map, satellite]);
 
   useEffect(() => {
     if (!map) return;
@@ -180,20 +209,28 @@ export default function GoogleSmartParkMap({
     map.panTo(point(userLocation));
   }, [map, userLocation?.latitude, userLocation?.longitude, destinationId]);
 
+  // The traveller stands at the start while planning and driving, at the parking spot once
+  // parked, and is no longer drawn on arrival (the destination pin takes over).
+  const traveller =
+    status === 'parked' || status === 'walking'
+      ? (selectedParking?.location ?? userLocation)
+      : status === 'arrived'
+        ? null
+        : userLocation;
   // biome-ignore lint/correctness/useExhaustiveDependencies: primitive coordinates avoid rebuilding the marker for identical positions
   useEffect(() => {
-    if (!map || !libraries || !userLocation) return;
+    if (!map || !libraries || !traveller) return;
     const marker = new libraries.marker.AdvancedMarkerElement({
       map,
-      position: point(userLocation),
-      title: sourceName ?? 'Starting location',
-      content: createPin({ kind: 'user' }),
+      position: point(traveller),
+      title: userMode === 'walk' ? 'You' : (sourceName ?? 'Starting location'),
+      content: createUserPin(userMode),
       zIndex: 12,
     });
     return () => {
       marker.map = null;
     };
-  }, [map, libraries, userLocation?.latitude, userLocation?.longitude, sourceName]);
+  }, [map, libraries, traveller?.latitude, traveller?.longitude, sourceName, userMode]);
 
   useEffect(() => {
     if (!map || !libraries || !selectedDestination) return;
@@ -202,7 +239,7 @@ export default function GoogleSmartParkMap({
       position: point(selectedDestination.location),
       title: selectedDestination.name,
       // Quiet while driving, prominent for the walk and arrival.
-      content: createPin({ kind: 'destination', label: 'D', muted: status === 'driving' }),
+      content: createDestinationPin(status === 'driving'),
       zIndex: 15,
     });
     return () => {
@@ -212,14 +249,32 @@ export default function GoogleSmartParkMap({
 
   useEffect(() => {
     if (!map || !libraries) return;
+    const { CollisionBehavior, AdvancedMarkerElement } = libraries.marker;
     const markers: google.maps.marker.AdvancedMarkerElement[] = [];
-    const add = (spot: { id: string; name: string | null; location: Coordinate }, selected: boolean) => {
-      const marker = new libraries.marker.AdvancedMarkerElement({
+    const pins = pinElementsRef.current;
+    pins.clear();
+    const add = (
+      spot: { id: string; name: string | null; location: Coordinate },
+      selected: boolean,
+    ) => {
+      const index = parkingFacilities.findIndex((candidate) => candidate.id === spot.id);
+      const distance = index >= 0 ? parkingFacilities[index].destinationDistanceMeters : null;
+      const content = createParkingPin({
+        rank: index >= 0 ? index + 1 : null,
+        distance: distance === null ? null : formatDistance(distance),
+        selected,
+      });
+      pins.set(spot.id, content);
+      const marker = new AdvancedMarkerElement({
         map,
         position: point(spot.location),
         title: spot.name ?? 'Parking',
-        content: createPin({ kind: 'parking', label: 'P', selected }),
-        zIndex: selected ? 20 : 5,
+        content,
+        // Closer options win when pills overlap; the chosen one always wins.
+        zIndex: selected ? 30 : 10 + Math.max(0, parkingFacilities.length - Math.max(index, 0)),
+        collisionBehavior: selected
+          ? CollisionBehavior.REQUIRED_AND_HIDES_OPTIONAL
+          : CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY,
         gmpClickable: true,
       });
       markers.push(marker);
@@ -236,8 +291,17 @@ export default function GoogleSmartParkMap({
     }
     return () => {
       for (const marker of markers) marker.map = null;
+      pins.clear();
     };
   }, [map, libraries, parkingFacilities, selectedSpotId, selectedParking, status]);
+
+  // Emphasise the pin of the card being hovered or focused, without rebuilding markers.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-applies the highlight whenever the pins are rebuilt
+  useEffect(() => {
+    for (const [id, element] of pinElementsRef.current) {
+      element.classList.toggle('is-highlighted', id === highlightedSpotId);
+    }
+  }, [highlightedSpotId, parkingFacilities, selectedSpotId, selectedParking, status, map]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: draws only when the route or theme changes; the pins to include are read from the store
   useEffect(() => {
@@ -274,9 +338,58 @@ export default function GoogleSmartParkMap({
     };
   }, [map, libraries, route, status, isDark]);
 
+  const zoomBy = (delta: number) => map?.setZoom((map.getZoom() ?? 13) + delta);
+  const recenter = () => {
+    if (!map || !userLocation) return;
+    map.panTo(point(userLocation));
+    if ((map.getZoom() ?? 0) < 15) map.setZoom(16);
+  };
+
   return (
     <div className="sp-map">
       <div ref={hostRef} className="sp-map-canvas" />
+      <div className="sp-map-controls">
+        <button
+          type="button"
+          className="sp-map-control"
+          aria-pressed={satellite}
+          aria-label={satellite ? 'Show the default map' : 'Show satellite view'}
+          title={satellite ? 'Default map' : 'Satellite view'}
+          onClick={() => setSatellite((value) => !value)}
+        >
+          <Layers aria-hidden="true" />
+        </button>
+        <div className="sp-map-control-group">
+          <button
+            type="button"
+            className="sp-map-control"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => zoomBy(1)}
+          >
+            <Plus aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="sp-map-control"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => zoomBy(-1)}
+          >
+            <Minus aria-hidden="true" />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="sp-map-control"
+          aria-label="Centre on the starting point"
+          title={userLocation ? 'Centre on the starting point' : 'No starting point yet'}
+          disabled={!userLocation}
+          onClick={recenter}
+        >
+          <LocateFixed aria-hidden="true" />
+        </button>
+      </div>
       {error && (
         <p role="alert" className="sp-map-error">
           {error}

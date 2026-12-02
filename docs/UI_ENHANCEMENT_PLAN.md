@@ -83,6 +83,25 @@ Dolmen Mall – Clifton search) on 2026-12-02. Baseline: 10 frontend tests pass,
 - Checks: `tsc` clean, 10 tests pass, production build passes, Biome diagnostics 37 (was 46 at last commit), journey run end to end
   at 375 px in light and dark, desktop layout measured at 1280 px.
 
+**Phase 1: done (2026-12-02), not committed.**
+- Phone shell: no header; a floating search pill (brand mark, destination search, theme switch) with chips for
+  "From: …" and place types (Malls, Hospitals, Universities, Markets, Restaurants). After choosing a destination the
+  top becomes a compact route card (cancel, From/To, edit). The edit button opens a full-screen route editor with
+  swap, "Use my location" and "Choose on map".
+- Bottom sheet: peek / half / full heights, draggable with flick-to-step and a keyboard alternative (Arrow keys on the
+  handle). The action footer (vehicle toggle and Start driving) stays visible at every height. The map shrinks only
+  between peek and half, so the Google logo is never covered. Snap logic has unit tests.
+- Desktop: the side panel is collapsible ("Hide the side panel" / "Show panel") and compacts once a destination is chosen.
+- Map chrome: satellite toggle, zoom in/out, centre on the starting point.
+- Markers: parking options are label pills (list rank + distance to the destination) that stay in step with the list
+  (hover or focus a card to emphasise its pin). The traveller marker is a dot at the start, a car or bike while driving,
+  and a walker at the parking spot while walking.
+- Moved to Phase 2 as planned: recents and saved places.
+- Known trade-off: overlapping parking pills hide the lower-ranked ones until you zoom in; the list always shows all five.
+- Checks: `tsc` clean, 14 tests pass, production build passes, Biome 38 findings (46 at the last Phase 0 baseline).
+  Phone journey run end to end in light and dark in the preview, including drag to full and peek, a pin tap and the walk.
+  Drags were exercised with emulated mouse input, not a real touchscreen.
+
 ## 3. Implementation plan
 
 Each phase leaves the app working and ends with: `npm test`, `npx tsc --noEmit`, a mobile + desktop

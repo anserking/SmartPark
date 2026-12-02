@@ -56,3 +56,8 @@
 .sp-theme-switch:hover { background: var(--sp-surface-sunken); color: var(--sp-ink); }
 .sp-theme-switch svg { width: 18px; height: 18px; }
 @media (max-width: 479px) { .sp-theme-switch span { display: none; } }
+
+/* On phones the dashboard is full-screen; brand and theme live in the search pill. */
+@media (max-width: 1023px) {
+  .sp-header--desktop-only { display: none; }
+}

@@ -11,6 +11,7 @@ type Props = {
   onStartDriving: () => void;
 };
 
+/** Always-visible footer of the parking sheet: vehicle choice and the primary action. */
 export default function ParkingActions({
   vehicleType,
   onVehicleChange,
@@ -21,8 +22,22 @@ export default function ParkingActions({
 }: Props) {
   return (
     <div className="sp-action-area">
-      <div className="sp-vehicle-row">
-        <span>Travel mode</span>
+      {selectedParking ? (
+        <p className="sp-selected-summary">
+          <span className="sp-selected-dot" aria-hidden="true" />
+          <span>
+            Parking at <strong>{selectedParking.name || 'selected parking'}</strong>
+          </span>
+        </p>
+      ) : (
+        <p className="sp-action-hint">Select a parking place to continue.</p>
+      )}
+      {selectedParking && !hasStartingPoint && (
+        <p role="alert" className="sp-action-hint sp-action-hint--warning">
+          Choose a starting location to get directions.
+        </p>
+      )}
+      <div className="sp-action-row">
         <div className="sp-mode-switch" role="group" aria-label="Vehicle type">
           <button
             type="button"
@@ -40,33 +55,16 @@ export default function ParkingActions({
             Bike
           </button>
         </div>
-      </div>
-      {selectedParking ? (
-        <div className="sp-selected-summary">
-          <span className="sp-selected-dot" aria-hidden="true" />
-          <span>
-            Parking at <strong>{selectedParking.name || 'selected parking'}</strong>
-          </span>
-        </div>
-      ) : (
-        <p className="sp-action-hint">Select a parking place to continue.</p>
-      )}
-      {selectedParking && !hasStartingPoint && (
-        <p role="alert" className="sp-action-hint sp-action-hint--warning">
-          Choose a starting location to get directions.
-        </p>
-      )}
-      {selectedParking && (
         <button
           type="button"
           className="sp-primary-action"
-          disabled={!hasStartingPoint || isRouting}
+          disabled={!selectedParking || !hasStartingPoint || isRouting}
           onClick={onStartDriving}
         >
           {isRouting ? 'Finding route…' : 'Start driving'}
           <Navigation aria-hidden="true" />
         </button>
-      )}
+      </div>
     </div>
   );
 }

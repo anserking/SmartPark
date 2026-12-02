@@ -13,6 +13,17 @@ export function useMediaQuery(query: string): boolean {
   return matches;
 }
 
+/** Inner height of the window in pixels, kept current on resize. */
+export function useViewportHeight(): number {
+  const [height, setHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const update = () => setHeight(window.innerHeight);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return height;
+}
+
 /** Height of an element in pixels, kept current with a ResizeObserver. 0 when absent. */
 export function useElementHeight(ref: RefObject<HTMLElement | null>, watch: unknown): number {
   const [height, setHeight] = useState(0);

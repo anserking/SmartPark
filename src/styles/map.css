@@ -23,35 +23,126 @@
   font-size: 14px;
 }
 
-/* Marker content (advanced markers anchor at the bottom centre). */
+/* ---------- Map controls ---------- */
+
+.sp-map-controls {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 34px;
+  display: grid;
+  gap: 8px;
+}
+
+.sp-map-control-group {
+  display: grid;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px var(--sp-shadow);
+}
+
+.sp-map-control {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--sp-surface);
+  color: var(--sp-ink);
+  box-shadow: 0 2px 10px var(--sp-shadow);
+  cursor: pointer;
+}
+
+.sp-map-control-group .sp-map-control { border-radius: 0; box-shadow: none; }
+.sp-map-control-group .sp-map-control + .sp-map-control { border-top: 1px solid var(--sp-line); }
+.sp-map-control svg { width: 20px; height: 20px; }
+.sp-map-control:hover:not(:disabled) { background: var(--sp-surface-sunken); }
+.sp-map-control:disabled { color: var(--sp-disabled-fg); cursor: not-allowed; }
+.sp-map-control:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 1px; }
+.sp-map-control[aria-pressed='true'] { background: var(--sp-blue-tint); color: var(--sp-blue-strong); }
+
+/* ---------- Marker content (advanced markers anchor at the bottom centre) ---------- */
+
 .sp-pin {
-  --sp-pin-fill: var(--sp-pin-parking);
   position: relative;
   transform-origin: 50% 100%;
   transition: transform 160ms ease, opacity 160ms ease;
 }
 
-.sp-pin svg {
+.sp-pin--destination {
+  --sp-pin-fill: var(--sp-pin-destination);
+}
+
+.sp-pin--destination svg {
   display: block;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
 }
 
-.sp-pin svg path {
+.sp-pin--destination svg path {
   fill: var(--sp-pin-fill);
   stroke: var(--sp-pin-stroke);
   stroke-width: 3;
 }
 
-.sp-pin svg text {
+.sp-pin--destination svg text {
   fill: #fff;
   font: 700 16px Arial, sans-serif;
 }
 
-.sp-pin--destination { --sp-pin-fill: var(--sp-pin-destination); }
 .sp-pin--destination.is-muted { --sp-pin-fill: var(--sp-pin-destination-muted); opacity: 0.9; }
-.sp-pin--parking.is-selected { --sp-pin-fill: var(--sp-pin-parking-selected); transform: scale(1.18); }
-.sp-pin--parking.is-selected svg text { fill: var(--sp-pin-stroke); }
 
+/* Parking label pill: rank badge + distance, with a small tail pointing at the spot. */
+.sp-pin--parking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  isolation: isolate;
+  margin-bottom: 7px;
+  padding: 3px 10px 3px 3px;
+  border: 2px solid var(--sp-pin-stroke);
+  border-radius: 999px;
+  background: var(--sp-pin-parking);
+  color: #fff;
+  font: 700 13px/1 'DM Sans', Arial, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.sp-pin--parking::after {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-right: 2px solid var(--sp-pin-stroke);
+  border-bottom: 2px solid var(--sp-pin-stroke);
+  background: var(--sp-pin-parking);
+  content: '';
+  transform: rotate(45deg) scale(0.8);
+  z-index: -1;
+}
+
+.sp-pill-badge {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--sp-pin-parking);
+  font-size: 12px;
+}
+
+.sp-pin--parking:not(:has(.sp-pill-text)) { padding-right: 3px; }
+
+.sp-pin--parking.is-selected,
+.sp-pin--parking.is-selected::after { background: var(--sp-pin-parking-selected); }
+.sp-pin--parking.is-selected { transform: scale(1.14); color: var(--sp-pin-stroke); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-pin-parking-selected) 40%, transparent), 0 3px 8px rgba(0, 0, 0, 0.35); }
+.sp-pin--parking.is-selected .sp-pill-badge { color: var(--sp-pin-parking-selected); }
+.sp-pin--parking.is-highlighted:not(.is-selected) { transform: scale(1.1); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+
+/* Traveller: dot at the start, vehicle or walker in a badge once moving. */
 .sp-pin--user { transform: translateY(50%); }
 
 .sp-pin-dot {
@@ -63,6 +154,20 @@
   background: var(--sp-pin-user);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-pin-user) 25%, transparent), 0 2px 5px rgba(0, 0, 0, 0.3);
 }
+
+.sp-pin-glyph {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 3px solid var(--sp-pin-stroke);
+  border-radius: 50%;
+  background: var(--sp-pin-user);
+  color: #fff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-pin-user) 25%, transparent), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.sp-pin--walk .sp-pin-glyph { background: var(--sp-route-walk); box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-route-walk) 25%, transparent), 0 2px 6px rgba(0, 0, 0, 0.35); }
 
 @media (prefers-reduced-motion: reduce) {
   .sp-pin { transition: none; }

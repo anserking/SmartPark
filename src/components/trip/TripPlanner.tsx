@@ -1,44 +1,17 @@
-import { forwardRef } from 'react';
-import { AlertCircle, Loader2, Navigation } from 'lucide-react';
+import { Navigation, PanelLeftClose } from 'lucide-react';
 
-import DestinationSearch from '@/components/DestinationSearch';
-import SourceLocationSearch, { type SourceSelection } from '@/components/SourceLocationSearch';
-import type { Coordinate } from '@/types/smartpark';
+import RouteFields, { type RouteFieldsProps } from '@/components/trip/RouteFields';
 
-type Props = {
-  active: boolean;
-  locked: boolean;
-  currentLocation: Coordinate | null;
-  locationLoading: boolean;
-  locationUnavailable: boolean;
-  searchBias?: Coordinate;
-  sourceSelection: SourceSelection | null;
-  onSourceSelect: (source: SourceSelection | null) => void;
-  pickingOnMap: boolean;
-  onToggleMapPick: () => void;
+type Props = RouteFieldsProps & {
+  onCollapse: () => void;
+  /** Once a destination is chosen the title block shrinks to leave room for parking results. */
+  compact: boolean;
 };
 
-const TripPlanner = forwardRef<HTMLElement, Props>(function TripPlanner(
-  {
-    active,
-    locked,
-    currentLocation,
-    locationLoading,
-    locationUnavailable,
-    searchBias,
-    sourceSelection,
-    onSourceSelect,
-    pickingOnMap,
-    onToggleMapPick,
-  },
-  ref,
-) {
+/** Desktop side panel header and route fields. */
+export default function TripPlanner({ onCollapse, compact, ...fields }: Props) {
   return (
-    <section
-      ref={ref}
-      aria-label="Trip planner"
-      className={`sp-planner${active ? ' sp-planner--active' : ''}`}
-    >
+    <section aria-label="Trip planner" className={`sp-planner${compact ? ' sp-planner--compact' : ''}`}>
       <div className="sp-planner-heading">
         <div>
           <p className="sp-eyebrow">SMARTPARK · KARACHI</p>
@@ -47,35 +20,22 @@ const TripPlanner = forwardRef<HTMLElement, Props>(function TripPlanner(
             Find a place near your destination, then drive and walk with one route.
           </p>
         </div>
-        <span className="sp-planner-symbol" aria-hidden="true">
-          <Navigation />
-        </span>
+        <div className="sp-planner-tools">
+          <span className="sp-planner-symbol" aria-hidden="true">
+            <Navigation />
+          </span>
+          <button
+            type="button"
+            className="sp-icon-btn"
+            onClick={onCollapse}
+            aria-label="Hide the side panel"
+            title="Hide the side panel"
+          >
+            <PanelLeftClose aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      <div className="sp-route-fields">
-        <SourceLocationSearch
-          currentLocation={currentLocation}
-          selected={sourceSelection}
-          onSelect={onSourceSelect}
-          pickingOnMap={pickingOnMap}
-          onToggleMapPick={onToggleMapPick}
-          disabled={locked}
-        />
-        <DestinationSearch bias={searchBias} disabled={locked} />
-      </div>
-      {locationLoading && (
-        <p role="status" className="sp-planner-notice">
-          <Loader2 aria-hidden="true" className="sp-spin" />
-          Finding your location…
-        </p>
-      )}
-      {locationUnavailable && (
-        <p role="alert" className="sp-planner-notice sp-planner-notice--warning">
-          <AlertCircle aria-hidden="true" />
-          Location is unavailable. You can search or pin a starting point.
-        </p>
-      )}
+      <RouteFields {...fields} />
     </section>
   );
-});
-
-export default TripPlanner;
+}

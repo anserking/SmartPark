@@ -1,26 +1,44 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PanelLeftOpen } from 'lucide-react';
 
+import type { DestinationSeed } from '@/components/DestinationSearch';
 import SmartParkMap from '@/components/GoogleSmartParkMap';
 import type { SourceSelection } from '@/components/SourceLocationSearch';
+import BottomSheet, { type SheetHeights, type SheetSnap } from '@/components/trip/BottomSheet';
 import JourneyGuidance from '@/components/trip/JourneyGuidance';
+import MobileTripBar from '@/components/trip/MobileTripBar';
 import ParkingActions from '@/components/trip/ParkingActions';
-import ParkingResults from '@/components/trip/ParkingResults';
+import { ParkingHeading, ParkingList } from '@/components/trip/ParkingResults';
+import RouteEditor from '@/components/trip/RouteEditor';
+import type { RouteFieldsProps } from '@/components/trip/RouteFields';
 import TripPlanner from '@/components/trip/TripPlanner';
 import { useGeolocation } from '@/hooks/useGeolocation';
-import { useElementHeight, useMediaQuery } from '@/hooks/useLayout';
+import { useElementHeight, useMediaQuery, useViewportHeight } from '@/hooks/useLayout';
 import { useTripRoutes } from '@/hooks/useTripRoutes';
 import { getParkingRecommendations } from '@/services/parkingRecommendations';
 import { useNavigationStore } from '@/stores/navigationStore';
-import type { Coordinate, ParkingFacility, ParkingRecommendation } from '@/types/smartpark';
+import type {
+  Coordinate,
+  Destination,
+  ParkingFacility,
+  ParkingRecommendation,
+} from '@/types/smartpark';
 import '@/styles/dashboard.css';
+
+// Tall enough for the heading and the always-visible action footer.
+const PEEK_HEIGHT = 212;
 
 export default function DashboardPage() {
   const { position, isLoading: locationLoading, error: locationError } = useGeolocation();
   const [selectedSpot, setSelectedSpot] = useState<ParkingRecommendation | null>(null);
+  const [highlightedSpotId, setHighlightedSpotId] = useState<string | null>(null);
   const [sourceSelection, setSourceSelection] = useState<SourceSelection | null>(null);
   const [pickingSourceOnMap, setPickingSourceOnMap] = useState(false);
-  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [snap, setSnap] = useState<SheetSnap>('half');
+  const [editingRoute, setEditingRoute] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const [destinationSeed, setDestinationSeed] = useState<DestinationSeed | null>(null);
 
   const setCurrentLocation = useNavigationStore((state) => state.setCurrentLocation);
   const selectedDestination = useNavigationStore((state) => state.selectedDestination);
@@ -29,6 +47,7 @@ export default function DashboardPage() {
   const vehicleType = useNavigationStore((state) => state.vehicleType);
   const drivingRoute = useNavigationStore((state) => state.drivingRoute);
   const walkingRoute = useNavigationStore((state) => state.walkingRoute);
+  const selectDestination = useNavigationStore((state) => state.selectDestination);
   const selectParking = useNavigationStore((state) => state.selectParking);
   const selectVehicleType = useNavigationStore((state) => state.selectVehicleType);
   const confirmParking = useNavigationStore((state) => state.confirmParking);
@@ -36,8 +55,10 @@ export default function DashboardPage() {
   const clearDestination = useNavigationStore((state) => state.clearDestination);
 
   const sourceLocation = sourceSelection?.location ?? position;
+  const sourceLabel = sourceSelection?.name ?? (position ? 'Your location' : null);
   const trip = useTripRoutes(sourceLocation);
   const tripLocked = status !== 'idle' && status !== 'destination_selected';
+  const planning = status === 'destination_selected';
 
   const searchBias = useMemo(
     () => (position ? { latitude: position.latitude, longitude: position.longitude } : undefined),
@@ -56,7 +77,9 @@ export default function DashboardPage() {
   useEffect(() => {
     cancelTrip();
     setSelectedSpot(null);
-    setSheetExpanded(false);
+    setHighlightedSpotId(null);
+    setSnap('half');
+    setEditingRoute(false);
   }, [selectedDestination?.id, vehicleType, cancelTrip]);
 
   const {
@@ -113,16 +136,57 @@ export default function DashboardPage() {
     clearDestination();
   };
 
-  // Phone layout: the planner floats over the map and the sheet is docked below it.
-  // Measuring both keeps routes framed in the visible part of the map and keeps the
-  // Google logo above the sheet instead of underneath it.
+  const canSwap = !!selectedDestination && !!sourceLocation;
+  // The start becomes the destination and the destination becomes the start.
+  const handleSwap = () => {
+    if (!selectedDestination || !sourceLocation || !sourceLabel) return;
+    const start = {
+      latitude: sourceLocation.latitude,
+      longitude: sourceLocation.longitude,
+    };
+    const newDestination: Destination = {
+      id: `pin:${start.latitude.toFixed(5)},${start.longitude.toFixed(5)}`,
+      name: sourceLabel,
+      category: null,
+      address: null,
+      location: start,
+    };
+    setSourceSelection({
+      name: selectedDestination.name,
+      location: selectedDestination.location,
+    });
+    selectDestination(newDestination);
+  };
+
+  const handlePickCategory = (query: string) => {
+    setDestinationSeed((previous) => ({ text: query, nonce: (previous?.nonce ?? 0) + 1 }));
+  };
+
+  // Phone layout: the route bar floats over the map and the sheet is docked below it.
+  // The map ends where the docked sheet begins, so the Google logo is never covered and
+  // routes are framed in the visible part of the map.
   const isStacked = useMediaQuery('(max-width: 1023px)');
-  const plannerRef = useRef<HTMLElement>(null);
+  const viewportHeight = useViewportHeight();
+  const heights: SheetHeights = useMemo(
+    () => ({
+      peek: PEEK_HEIGHT,
+      half: Math.round(viewportHeight * 0.46),
+      full: Math.round(viewportHeight * 0.88),
+    }),
+    [viewportHeight],
+  );
+  const topBarRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const plannerHeight = useElementHeight(plannerRef, isStacked);
-  const sheetHeight = useElementHeight(sheetRef, selectedDestination?.id ?? null);
+  const topBarHeight = useElementHeight(topBarRef, `${isStacked}-${selectedDestination?.id ?? ''}`);
+  const fittedSheetHeight = useElementHeight(sheetRef, `${selectedDestination?.id ?? ''}-${planning}`);
+  // The full-height sheet covers the map, so the map never needs to shrink past half height.
+  const mapBottom = !isStacked
+    ? 0
+    : planning
+      ? Math.min(heights[snap], heights.half)
+      : fittedSheetHeight;
   const stageStyle = isStacked
-    ? ({ '--sp-sheet-height': `${sheetHeight}px` } as CSSProperties)
+    ? ({ '--sp-sheet-height': `${mapBottom}px` } as CSSProperties)
     : undefined;
 
   const pickingSource =
@@ -134,8 +198,51 @@ export default function DashboardPage() {
       }
     : undefined;
 
+  const fieldProps: RouteFieldsProps = {
+    locked: tripLocked,
+    currentLocation: position ?? null,
+    locationLoading,
+    locationUnavailable: !!locationError,
+    searchBias,
+    sourceSelection,
+    onSourceSelect: (source) => {
+      setSourceSelection(source);
+      setPickingSourceOnMap(false);
+    },
+    pickingOnMap: pickingSourceOnMap,
+    onToggleMapPick: () => {
+      setPickingSourceOnMap((value) => !value);
+      // Leave the editor so the map is reachable for pinning.
+      setEditingRoute(false);
+    },
+    canSwap,
+    onSwap: handleSwap,
+    showCategories: !selectedDestination,
+    onPickCategory: handlePickCategory,
+    destinationSeed,
+  };
+
+  const errorMessage = trip.error && (
+    <p role="alert" className="sp-action-error">
+      {trip.error}
+    </p>
+  );
+  const cancelButton = status !== 'arrived' && (
+    <button
+      type="button"
+      className="sp-cancel-action"
+      disabled={trip.isRouting}
+      onClick={handleResetJourney}
+    >
+      Cancel trip
+    </button>
+  );
+
   return (
-    <div className="sp-experience" style={stageStyle}>
+    <div
+      className={`sp-experience${panelCollapsed && !isStacked ? ' sp-experience--collapsed' : ''}`}
+      style={stageStyle}
+    >
       <div className="sp-map-stage">
         <SmartParkMap
           userLocation={sourceLocation ?? null}
@@ -144,28 +251,48 @@ export default function DashboardPage() {
           onSelectSpot={handleSelectSpot}
           sourceName={sourceSelection?.name ?? 'Your location'}
           onMapClick={handleMapClick}
-          topInset={isStacked ? plannerHeight + 12 : 0}
+          highlightedSpotId={highlightedSpotId}
+          topInset={isStacked ? topBarHeight + 8 : 0}
         />
       </div>
 
-      <TripPlanner
-        ref={plannerRef}
-        active={!!selectedDestination}
-        locked={tripLocked}
-        currentLocation={position ?? null}
-        locationLoading={locationLoading}
-        locationUnavailable={!!locationError}
-        searchBias={searchBias}
-        sourceSelection={sourceSelection}
-        onSourceSelect={(source) => {
-          setSourceSelection(source);
-          setPickingSourceOnMap(false);
-        }}
-        pickingOnMap={pickingSourceOnMap}
-        onToggleMapPick={() => setPickingSourceOnMap((value) => !value)}
-      />
+      {isStacked ? (
+        <MobileTripBar
+          ref={topBarRef}
+          destination={selectedDestination}
+          sourceLabel={sourceLabel}
+          locked={tripLocked}
+          searchBias={searchBias}
+          destinationSeed={destinationSeed}
+          onEditRoute={() => setEditingRoute(true)}
+          onCancel={handleResetJourney}
+          onPickCategory={handlePickCategory}
+        />
+      ) : (
+        <TripPlanner
+          {...fieldProps}
+          compact={!!selectedDestination}
+          onCollapse={() => setPanelCollapsed(true)}
+        />
+      )}
 
-      {!selectedDestination && (
+      {isStacked && editingRoute && (
+        <RouteEditor {...fieldProps} onClose={() => setEditingRoute(false)} />
+      )}
+
+      {!isStacked && panelCollapsed && (
+        <button
+          type="button"
+          className="sp-panel-reveal"
+          onClick={() => setPanelCollapsed(false)}
+          aria-label="Show the side panel"
+        >
+          <PanelLeftOpen aria-hidden="true" />
+          Show panel
+        </button>
+      )}
+
+      {!isStacked && !selectedDestination && (
         <section className="sp-empty-guide" aria-label="How SmartPark works">
           <p className="sp-eyebrow">YOUR LAST MILE, SORTED</p>
           <h2>From destination to parking in a few taps.</h2>
@@ -179,40 +306,53 @@ export default function DashboardPage() {
       )}
 
       {selectedDestination && (
-        <aside
+        <BottomSheet
           ref={sheetRef}
-          aria-label="Parking and journey"
-          className={`sp-sheet${sheetExpanded ? ' sp-sheet--expanded' : ''}${status !== 'destination_selected' ? ' sp-sheet--guidance' : ''}`}
-        >
-          <button
-            type="button"
-            className="sp-sheet-handle"
-            aria-label={sheetExpanded ? 'Show less of the parking sheet' : 'Expand parking sheet'}
-            aria-expanded={sheetExpanded}
-            onClick={() => setSheetExpanded((value) => !value)}
-          >
-            <span />
-          </button>
-
-          {status === 'destination_selected' ? (
-            <>
-              <ParkingResults
+          label="Parking and journey"
+          draggable={isStacked}
+          snap={snap}
+          onSnapChange={setSnap}
+          heights={heights}
+          fitContent={!planning}
+          header={
+            planning ? (
+              <ParkingHeading
                 destinationName={selectedDestination.name}
-                spots={spots}
-                loading={spotsLoading}
-                error={spotsError}
-                selectedSpotId={selectedSpot?.id ?? null}
-                onSelect={handleSelectSpot}
+                count={spotsLoading || spotsError ? null : (spots?.length ?? 0)}
               />
-              <ParkingActions
-                vehicleType={vehicleType}
-                onVehicleChange={(vehicle) => trip.runAction(() => selectVehicleType(vehicle))}
-                selectedParking={selectedParking}
-                hasStartingPoint={!!sourceLocation}
-                isRouting={trip.isRouting}
-                onStartDriving={trip.startDriving}
-              />
-            </>
+            ) : undefined
+          }
+          footer={
+            planning ? (
+              <>
+                {errorMessage}
+                <ParkingActions
+                  vehicleType={vehicleType}
+                  onVehicleChange={(vehicle) => trip.runAction(() => selectVehicleType(vehicle))}
+                  selectedParking={selectedParking}
+                  hasStartingPoint={!!sourceLocation}
+                  isRouting={trip.isRouting}
+                  onStartDriving={trip.startDriving}
+                />
+                {!isStacked && cancelButton}
+              </>
+            ) : (
+              <>
+                {errorMessage}
+                {cancelButton}
+              </>
+            )
+          }
+        >
+          {planning ? (
+            <ParkingList
+              spots={spots}
+              loading={spotsLoading}
+              error={spotsError}
+              selectedSpotId={selectedSpot?.id ?? null}
+              onSelect={handleSelectSpot}
+              onHighlight={setHighlightedSpotId}
+            />
           ) : (
             status !== 'idle' && (
               <JourneyGuidance
@@ -229,23 +369,7 @@ export default function DashboardPage() {
               />
             )
           )}
-
-          {trip.error && (
-            <p role="alert" className="sp-action-error">
-              {trip.error}
-            </p>
-          )}
-          {status !== 'arrived' && (
-            <button
-              type="button"
-              className="sp-cancel-action"
-              disabled={trip.isRouting}
-              onClick={handleResetJourney}
-            >
-              Cancel trip
-            </button>
-          )}
-        </aside>
+        </BottomSheet>
       )}
     </div>
   );
