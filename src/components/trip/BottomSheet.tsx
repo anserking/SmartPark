@@ -67,6 +67,10 @@ const BottomSheet = forwardRef<HTMLElement, Props>(function BottomSheet(
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!canDrag || event.button > 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const onHandle = !!target?.closest('.sp-sheet-handle');
+    // Other controls in the header (such as Save) must keep receiving their own clicks.
+    if (target?.closest('button, a, input, select, textarea') && !onHandle) return;
     dragRef.current = {
       startY: event.clientY,
       startHeight: heights[snap],
@@ -75,7 +79,7 @@ const BottomSheet = forwardRef<HTMLElement, Props>(function BottomSheet(
       velocity: 0,
       height: heights[snap],
       dragging: false,
-      onHandle: event.target instanceof Element && !!event.target.closest('.sp-sheet-handle'),
+      onHandle,
     };
     // Capture from the start: a fast mouse drag can leave the grip before the first move.
     event.currentTarget.setPointerCapture(event.pointerId);

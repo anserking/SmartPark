@@ -102,6 +102,31 @@ Dolmen Mall – Clifton search) on 2026-12-02. Baseline: 10 frontend tests pass,
   Phone journey run end to end in light and dark in the preview, including drag to full and peek, a pin tap and the walk.
   Drags were exercised with emulated mouse input, not a real touchscreen.
 
+**Phase 2: done (2026-12-02), not committed.**
+- Backend: parking lookups now request rating, rating count, opening hours and photo references (destination search
+  does not, to keep its cost down). Closed places are ranked below open or unknown ones. New: `placeId` on destination
+  results, `GET /api/destinations/place/{id}`, and `GET /api/places/photo` (key stays on the server, input validated,
+  private one-hour browser cache, nothing stored). 8 new backend tests (60 total).
+- Cards: rank, name, address, rating and review count, Open now / Closed now, rough walk time (about 80 m a minute
+  plus a 25% detour allowance, labelled with ≈), straight-line distance from you, fee when known, "Bikes only",
+  "Verified", one photo thumbnail with its author credit, and a single "Best match" badge with its reason.
+  The selected card expands to today's hours and a photo strip with linked credits.
+- Sort and filter: Closest, Top rated and Cheapest appear only when the data supports them; "Open now" appears only
+  when at least one place has hours. List and map pins share one order, so pin numbers match the cards.
+- States: shimmer skeletons, an error with "Try again", an empty state with "Search a wider area" (2 km to 5 km), and
+  a "Show all" path when the Open now filter hides everything. The "availability not confirmed" line appears once,
+  not on every card.
+- Saved places: Home and Work from a bookmark in the sheet heading; recent destinations (five) are kept
+  automatically. Only Google place IDs are stored, in this browser; names are looked up again, and only while the
+  search field is focused. Focusing the empty search field lists them.
+- Verified live: ratings and open-now data on real Karachi results, sorting, filtering, best match, save/recall of
+  Home, error/retry/empty/widen, and skeletons, on a phone-size viewport in light and dark and a desktop viewport.
+  Not verified live: photos. Google returned no photo references for any Karachi parking place or for Dolmen Mall
+  itself (also via place details), so the photo layout was checked with mocked data and the proxy with unit tests.
+- Not done: drive time from you. The API still has only straight-line distance from you, and a real drive time needs
+  a Routes call per option (extra cost), so it is left for Phase 3 with the route steps.
+- Checks: `tsc` clean, 32 frontend and 60 backend tests pass, production build passes, Biome 41 findings.
+
 ## 3. Implementation plan
 
 Each phase leaves the app working and ends with: `npm test`, `npx tsc --noEmit`, a mobile + desktop

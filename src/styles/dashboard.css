@@ -469,6 +469,18 @@
 
 .sp-parking-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
+.sp-parking-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--sp-line);
+  border-radius: 13px;
+  background: var(--sp-surface);
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.sp-parking-card:hover { border-color: var(--sp-green-hover-border); background: var(--sp-green-hover-bg); transform: translateY(-1px); }
+.sp-parking-card.is-selected { border-color: var(--sp-green); background: var(--sp-green-tint-strong); box-shadow: inset 3px 0 0 var(--sp-green); }
+
 .sp-parking-option {
   display: flex;
   align-items: flex-start;
@@ -476,17 +488,13 @@
   width: 100%;
   min-height: 88px;
   padding: 12px;
-  border: 1px solid var(--sp-line);
   border-radius: 13px;
-  background: var(--sp-surface);
+  background: transparent;
   color: var(--sp-ink);
   text-align: left;
-  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
-.sp-parking-option:hover { border-color: var(--sp-green-hover-border); background: var(--sp-green-hover-bg); transform: translateY(-1px); }
-.sp-parking-option:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 2px; }
-.sp-parking-option.is-selected { border-color: var(--sp-green); background: var(--sp-green-tint-strong); box-shadow: inset 3px 0 0 var(--sp-green); }
+.sp-parking-option:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: -3px; }
 
 .sp-option-index {
   display: grid;
@@ -501,10 +509,10 @@
   font-weight: 800;
 }
 
-.sp-parking-option.is-selected .sp-option-index { background: var(--sp-action); color: var(--sp-on-action); }
+.sp-parking-card.is-selected .sp-option-index { background: var(--sp-action); color: var(--sp-on-action); }
 
 .sp-option-main { display: grid; min-width: 0; flex: 1; gap: 4px; }
-.sp-option-title { overflow: hidden; color: var(--sp-ink); font-size: 14px; font-weight: 800; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.sp-option-title { display: -webkit-box; overflow: hidden; color: var(--sp-ink); font-size: 14px; font-weight: 800; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sp-option-address { display: -webkit-box; overflow: hidden; color: var(--sp-muted); font-size: 12px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sp-option-meta { display: flex; flex-wrap: wrap; gap: 4px; color: var(--sp-muted); font-size: 11px; line-height: 1.3; }
 .sp-option-distance { display: grid; flex: 0 0 auto; gap: 1px; color: var(--sp-green-strong); text-align: right; }
@@ -514,9 +522,67 @@
 .sp-distance-note { margin: 10px 4px 0; color: var(--sp-muted); font-size: 11px; line-height: 1.4; }
 .sp-results-state { display: flex; align-items: flex-start; gap: 10px; padding: 18px 12px; border-radius: 12px; background: var(--sp-state-bg); color: var(--sp-muted); font-size: 13px; line-height: 1.5; }
 .sp-results-state p { margin: 0; }
+.sp-results-state > div { min-width: 0; }
 .sp-results-state svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--sp-green); }
 .sp-results-state--error { background: var(--sp-danger-bg); color: var(--sp-danger); }
 .sp-results-state--error svg { color: var(--sp-danger); }
+
+/* ---------- Parking card details ---------- */
+
+.sp-best { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sp-badge-best { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 5px; border-radius: 999px; background: var(--sp-action); color: var(--sp-on-action); font-size: 11px; font-weight: 800; }
+.sp-badge-best svg { width: 12px; height: 12px; }
+.sp-option-reason { color: var(--sp-green-strong); font-size: 11px; font-weight: 700; }
+
+.sp-option-meta { align-items: center; gap: 4px 10px; }
+.sp-rating { display: inline-flex; align-items: center; gap: 3px; color: var(--sp-ink); font-weight: 700; }
+.sp-rating svg { width: 12px; height: 12px; color: #e0a100; }
+.sp-rating span { color: var(--sp-muted); font-weight: 500; }
+.sp-status { padding: 1px 7px; border-radius: 999px; font-weight: 700; }
+.sp-status--open { background: var(--sp-green-tint); color: var(--sp-green-strong); }
+.sp-status--closed { background: var(--sp-danger-bg); color: var(--sp-danger); }
+
+.sp-option-side { display: grid; flex: 0 0 auto; justify-items: end; gap: 8px; }
+.sp-option-photo { display: grid; width: 64px; gap: 2px; }
+.sp-option-photo img { width: 64px; height: 52px; border-radius: 8px; background: var(--sp-surface-sunken); object-fit: cover; }
+.sp-option-photo small { overflow: hidden; color: var(--sp-muted); font-size: 10px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.sp-option-photo.is-broken { display: none; }
+
+.sp-option-extra { display: grid; gap: 10px; padding: 0 12px 12px 49px; }
+.sp-option-hours { margin: 0; color: var(--sp-muted); font-size: 12px; }
+.sp-option-hours strong { color: var(--sp-ink); }
+.sp-gallery { display: flex; gap: 8px; margin: 0; padding: 0 0 2px; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; }
+.sp-gallery li { display: grid; flex: 0 0 auto; gap: 3px; scroll-snap-align: start; }
+.sp-gallery img { width: 150px; height: 100px; border-radius: 10px; background: var(--sp-surface-sunken); object-fit: cover; }
+.sp-gallery small { max-width: 150px; overflow: hidden; color: var(--sp-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.sp-gallery a { color: var(--sp-blue-strong); text-decoration: underline; }
+
+/* ---------- Sort and filter ---------- */
+
+.sp-filter-row { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; padding: 2px 0 8px; background: var(--sp-surface); }
+.sp-filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-filter-row .sp-chip { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; }
+
+.sp-text-action { margin-top: 6px; padding: 0; color: var(--sp-blue-strong); font-size: 13px; font-weight: 700; text-decoration: underline; }
+.sp-text-action:focus-visible { outline: 2px solid var(--sp-blue); outline-offset: 2px; }
+
+/* ---------- Loading skeleton ---------- */
+
+.sp-skeleton-card { display: flex; gap: 11px; min-height: 88px; padding: 14px 12px; border: 1px solid var(--sp-line); border-radius: 13px; }
+.sp-skeleton-lines { display: grid; flex: 1; align-content: start; gap: 9px; }
+.sp-skeleton { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--sp-surface-sunken) 25%, var(--sp-line) 50%, var(--sp-surface-sunken) 75%); background-size: 200% 100%; animation: sp-shimmer 1.4s ease-in-out infinite; }
+.sp-skeleton--dot { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; }
+.sp-skeleton--short { width: 60%; }
+.sp-skeleton--meta { width: 80%; height: 10px; }
+@keyframes sp-shimmer { to { background-position: -200% 0; } }
+
+/* ---------- Heading tools: save place ---------- */
+
+.sp-heading-tools { position: relative; display: flex; align-items: center; gap: 6px; }
+.sp-icon-btn--small { width: 36px; height: 36px; flex-basis: 36px; }
+.sp-icon-btn--small svg { width: 18px; height: 18px; }
+.sp-save-menu { position: absolute; z-index: 5; top: 42px; right: 0; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--sp-line); border-radius: 12px; background: var(--sp-surface); box-shadow: 0 10px 26px var(--sp-shadow); }
+.sp-save-menu .sp-chip { justify-content: flex-start; white-space: nowrap; }
 
 /* ---------- Actions ---------- */
 
@@ -628,7 +694,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sp-parking-option, .sp-input, .sp-sheet--snap { transition: none; }
-  .sp-parking-option:hover { transform: none; }
+  .sp-parking-card, .sp-input, .sp-sheet--snap { transition: none; }
+  .sp-parking-card:hover { transform: none; }
+  .sp-skeleton { animation: none; }
   .sp-spin { animation: none; }
 }

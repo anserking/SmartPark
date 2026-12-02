@@ -56,7 +56,10 @@ transient suggestions. It does not store Google place names or addresses.
 | `limit` | Optional; 1–10, defaults to 5 |
 | `latitude` and `longitude` | Optional location bias; provide both together |
 
-Search results contain an ID, name, category, address, and latitude/longitude.
+Search results contain an ID, name, category, address, latitude/longitude, and the
+Google `placeId`. Place IDs may be kept (names and addresses may not), so the
+browser stores only IDs for recent and saved places and looks them up again with
+`GET /api/destinations/place/{place_id}`, which returns the same shape.
 `GET /api/destinations/{id}` only retrieves older stored destinations. Provider
 rate limits return `429` and may include `Retry-After`; other provider failures
 return `502`.
@@ -75,9 +78,20 @@ distance; it does not imply live availability.
 (100–50000, default 2000), and
 `limit` (1–5, default 5). Explicitly incompatible parking is excluded. Results
 include destination distance, optional straight-line distance from the user,
-known fee, verification state, availability state, and data source. Distance
+known fee, verification state, availability state, and data source. When Google
+provides them, results also carry `rating`, `ratingCount`, `openingHours`
+(`openNow` plus one description per weekday, Monday first) and up to three
+`photos` references with author credits. Places Google reports as closed are
+ranked below open or unknown ones but are not hidden. These fields use a
+higher-priced Places tier, so they are requested only for parking lookups, never
+for destination search. Distance
 methods are explicit: active Google parking recommendations use `straight_line`.
 The driving and walking route endpoints return actual Google road paths.
+
+`GET /api/places/photo?name=…&max_width=…` streams one place photo (64–1200 px
+wide) using the server-side key, so the key never reaches the browser. `name`
+must be a `places/{id}/photos/{id}` reference from a recommendation. Responses
+are cached privately in the browser for an hour; nothing is stored on the server.
 When a destination name is provided, a Google text search supplements Nearby
 Search to find named car parks classified under other place types. Results are
 restricted to the nearest populated band: 300 m, then 600 m, 1 km, then 2 km.

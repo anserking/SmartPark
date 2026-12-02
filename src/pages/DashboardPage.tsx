@@ -16,7 +16,19 @@ import TripPlanner from '@/components/trip/TripPlanner';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useElementHeight, useMediaQuery, useViewportHeight } from '@/hooks/useLayout';
 import { useTripRoutes } from '@/hooks/useTripRoutes';
-import { getParkingRecommendations } from '@/services/parkingRecommendations';
+import {
+  availableSorts,
+  bestMatch,
+  filterOpenNow,
+  hasOpeningHours,
+  sortSpots,
+  type SortMode,
+} from '@/lib/parkingView';
+import {
+  DEFAULT_RADIUS_METERS,
+  WIDE_RADIUS_METERS,
+  getParkingRecommendations,
+} from '@/services/parkingRecommendations';
 import { useNavigationStore } from '@/stores/navigationStore';
 import type {
   Coordinate,
@@ -39,6 +51,9 @@ export default function DashboardPage() {
   const [editingRoute, setEditingRoute] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [destinationSeed, setDestinationSeed] = useState<DestinationSeed | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>('closest');
+  const [openNowOnly, setOpenNowOnly] = useState(false);
+  const [radiusMeters, setRadiusMeters] = useState(DEFAULT_RADIUS_METERS);
 
   const setCurrentLocation = useNavigationStore((state) => state.setCurrentLocation);
   const selectedDestination = useNavigationStore((state) => state.selectedDestination);
@@ -80,12 +95,16 @@ export default function DashboardPage() {
     setHighlightedSpotId(null);
     setSnap('half');
     setEditingRoute(false);
+    setSortMode('closest');
+    setOpenNowOnly(false);
+    setRadiusMeters(DEFAULT_RADIUS_METERS);
   }, [selectedDestination?.id, vehicleType, cancelTrip]);
 
   const {
     data: spots,
     isLoading: spotsLoading,
     error: spotsError,
+    refetch: refetchSpots,
   } = useQuery({
     queryKey: [
       'parkingRecommendations',
@@ -96,6 +115,7 @@ export default function DashboardPage() {
       vehicleType,
       sourceLocation?.latitude,
       sourceLocation?.longitude,
+      radiusMeters,
     ],
     queryFn: ({ signal }) =>
       selectedDestination
@@ -105,10 +125,22 @@ export default function DashboardPage() {
             vehicleType,
             sourceLocation,
             signal,
+            radiusMeters,
           )
         : [],
     enabled: !!selectedDestination,
   });
+
+  // What the list and the map show, in one order, so map pins carry the same numbers as the cards.
+  const allSpots = useMemo(() => spots ?? [], [spots]);
+  const sorts = useMemo(() => availableSorts(allSpots), [allSpots]);
+  const activeSort = sorts.includes(sortMode) ? sortMode : 'closest';
+  const canFilterOpen = useMemo(() => hasOpeningHours(allSpots), [allSpots]);
+  const visibleSpots = useMemo(() => {
+    const sorted = sortSpots(allSpots, activeSort);
+    return openNowOnly && canFilterOpen ? filterOpenNow(sorted) : sorted;
+  }, [allSpots, activeSort, openNowOnly, canFilterOpen]);
+  const best = useMemo(() => bestMatch(allSpots), [allSpots]);
 
   const handleSelectSpot = (spot: ParkingRecommendation) => {
     if (status !== 'idle' && status !== 'destination_selected') return;
@@ -246,7 +278,7 @@ export default function DashboardPage() {
       <div className="sp-map-stage">
         <SmartParkMap
           userLocation={sourceLocation ?? null}
-          parkingFacilities={spots ?? []}
+          parkingFacilities={visibleSpots}
           selectedSpotId={selectedSpot?.id ?? null}
           onSelectSpot={handleSelectSpot}
           sourceName={sourceSelection?.name ?? 'Your location'}
@@ -317,8 +349,8 @@ export default function DashboardPage() {
           header={
             planning ? (
               <ParkingHeading
-                destinationName={selectedDestination.name}
-                count={spotsLoading || spotsError ? null : (spots?.length ?? 0)}
+                destination={selectedDestination}
+                count={spotsLoading || spotsError ? null : allSpots.length}
               />
             ) : undefined
           }
@@ -346,12 +378,26 @@ export default function DashboardPage() {
         >
           {planning ? (
             <ParkingList
-              spots={spots}
+              key={selectedDestination.id}
+              spots={visibleSpots}
+              totalCount={allSpots.length}
               loading={spotsLoading}
               error={spotsError}
+              onRetry={() => void refetchSpots()}
               selectedSpotId={selectedSpot?.id ?? null}
               onSelect={handleSelectSpot}
               onHighlight={setHighlightedSpotId}
+              best={best}
+              sorts={sorts}
+              sortMode={activeSort}
+              onSortChange={setSortMode}
+              canFilterOpen={canFilterOpen}
+              openNowOnly={openNowOnly}
+              onToggleOpenNow={() => setOpenNowOnly((value) => !value)}
+              radiusMeters={radiusMeters}
+              onWiden={
+                radiusMeters < WIDE_RADIUS_METERS ? () => setRadiusMeters(WIDE_RADIUS_METERS) : null
+              }
             />
           ) : (
             status !== 'idle' && (

@@ -65,9 +65,44 @@ async def search_destinations(
                 latitude=place.latitude,
                 longitude=place.longitude,
             ),
+            place_id=place.place_id,
         )
         for place in provider_results
     ])
+
+
+@router.get("/place/{place_id}", response_model=DestinationResponse)
+async def get_place(
+    place_id: str,
+    provider: GooglePlacesClient = Depends(get_geocoder),
+) -> DestinationResponse:
+    """Look a Google place up by ID, so a saved or recent place can be shown by name again."""
+    try:
+        place = await provider.place_details(place_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid place ID") from exc
+    except GeographicProviderError as exc:
+        if exc.status_code in (400, 404):
+            raise HTTPException(status_code=404, detail="Place not found") from exc
+        if exc.status_code == 429:
+            headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+            raise HTTPException(
+                status_code=429,
+                detail="Destination provider rate limit reached",
+                headers=headers,
+            ) from exc
+        raise HTTPException(
+            status_code=503 if exc.status_code == 503 else 502,
+            detail="Destination search provider is unavailable",
+        ) from exc
+    return DestinationResponse(
+        id=uuid5(NAMESPACE_URL, f"smartpark:google:{place.place_id}"),
+        name=place.name,
+        category=place.types[0] if place.types else None,
+        address=place.address,
+        location=CoordinateResponse(latitude=place.latitude, longitude=place.longitude),
+        place_id=place.place_id,
+    )
 
 
 @router.get("/{destination_id}", response_model=DestinationResponse)

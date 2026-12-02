@@ -11,6 +11,8 @@ export type Destination = {
   category: string | null;
   address: string | null;
   location: Coordinate;
+  /** Google place ID. Safe to keep; names and addresses are not stored. */
+  placeId?: string | null;
 };
 
 export type AvailabilityStatus =
@@ -48,6 +50,22 @@ export type MapParkingFacility = {
   source: string;
 };
 
+export type PhotoAuthor = { name: string; uri: string | null };
+
+export type PlacePhoto = {
+  /** Places photo reference, resolved through the API proxy. */
+  name: string;
+  width: number | null;
+  height: number | null;
+  authors: PhotoAuthor[];
+};
+
+export type OpeningHours = {
+  openNow: boolean | null;
+  /** One line per day, Monday first, as Google describes them. */
+  weekdayDescriptions: string[];
+};
+
 export type ParkingRecommendation = Omit<
   MapParkingFacility,
   'straightLineDistanceMeters'
@@ -56,6 +74,10 @@ export type ParkingRecommendation = Omit<
   destinationDistanceMeters: number;
   destinationDistanceMethod: 'road' | 'straight_line';
   userDistanceMeters: number | null;
+  rating: number | null;
+  ratingCount: number | null;
+  openingHours: OpeningHours | null;
+  photos: PlacePhoto[];
 };
 
 export type AdminParkingSpot = {

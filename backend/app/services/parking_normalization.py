@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Mapping
 
 from app.services.geography import GeoJSONGeometry, GeoJSONGeometryCollection, geometry_from_osm
+from app.services.place_media import PlacePhoto
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,11 @@ class NormalizedParking:
     supports_bike: bool | None
     tags: dict[str, str]
     source: str = "openstreetmap"
+    rating: float | None = None
+    rating_count: int | None = None
+    open_now: bool | None = None
+    weekday_hours: tuple[str, ...] = ()
+    photos: tuple[PlacePhoto, ...] = ()
 
 
 def _tag_bool(tags: Mapping[str, str], *keys: str) -> bool | None:

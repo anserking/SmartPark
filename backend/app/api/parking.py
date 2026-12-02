@@ -12,7 +12,10 @@ from app.db.session import get_db
 from app.models.parking_spot import ParkingSpot
 from app.schemas.destination import CoordinateResponse
 from app.schemas.parking import (
+    OpeningHoursResponse,
     ParkingFacilityResponse,
+    PhotoAuthorResponse,
+    PlacePhotoResponse,
     ParkingRecommendationResponse,
     ParkingRecommendationSearchResponse,
     ParkingSearchResponse,
@@ -20,6 +23,7 @@ from app.schemas.parking import (
 from app.services.geography import validate_coordinate
 from app.services.google_places import GooglePlacesClient
 from app.services.parking_normalization import NormalizedParking
+from app.services.place_media import PlacePhoto
 from app.services.parking_recommendations import (
     ParkingRecommendationCandidate,
     RankedRecommendation,
@@ -41,6 +45,11 @@ class _ParkingDetails:
     availability_status: Literal["verified", "unverified", "unavailable", "unknown"]
     verification_status: Literal["verified", "unverified"]
     source: str
+    rating: float | None = None
+    rating_count: int | None = None
+    open_now: bool | None = None
+    weekday_hours: tuple[str, ...] = ()
+    photos: tuple[PlacePhoto, ...] = ()
 
 
 def get_google_places_client() -> GooglePlacesClient:
@@ -166,6 +175,28 @@ def _recommendation_response(
         availability_status=details.availability_status,
         verification_status=details.verification_status,
         source=details.source,
+        rating=details.rating,
+        rating_count=details.rating_count,
+        opening_hours=(
+            OpeningHoursResponse(
+                open_now=details.open_now,
+                weekday_descriptions=list(details.weekday_hours),
+            )
+            if details.open_now is not None or details.weekday_hours
+            else None
+        ),
+        photos=[
+            PlacePhotoResponse(
+                name=photo.name,
+                width=photo.width,
+                height=photo.height,
+                authors=[
+                    PhotoAuthorResponse(name=author.name, uri=author.uri)
+                    for author in photo.authors
+                ],
+            )
+            for photo in details.photos
+        ],
     )
 
 
@@ -234,6 +265,11 @@ async def recommend_parking(
             availability_status="unknown",
             verification_status="unverified",
             source=facility.source,
+            rating=facility.rating,
+            rating_count=facility.rating_count,
+            open_now=facility.open_now,
+            weekday_hours=facility.weekday_hours,
+            photos=facility.photos,
         )
 
     for spot in db.scalars(select(ParkingSpot)).all():
@@ -309,8 +345,12 @@ async def recommend_parking(
         vehicle_type=vehicle_type,
         node_locations={},
         edges=[],
-        max_results=limit,
+        max_results=len(candidate_details) or 1,
     )
+    # Places Google reports as closed right now move below open or unknown ones. They stay
+    # in the list (labelled by the client) because hours can be wrong or change soon.
+    ranked.sort(key=lambda item: details_by_id[item.candidate.id].open_now is False)
+    ranked = ranked[:limit]
     distance_method = ranked[0].distance_method if ranked else "straight_line"
     return ParkingRecommendationSearchResponse(
         results=[

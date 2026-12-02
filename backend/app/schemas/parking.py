@@ -6,6 +6,25 @@ from pydantic import BaseModel, Field
 from app.schemas.destination import CoordinateResponse
 
 
+class PhotoAuthorResponse(BaseModel):
+    name: str
+    uri: str | None = None
+
+
+class PlacePhotoResponse(BaseModel):
+    name: str
+    width: int | None = None
+    height: int | None = None
+    authors: list[PhotoAuthorResponse] = Field(default_factory=list)
+
+
+class OpeningHoursResponse(BaseModel):
+    open_now: bool | None = Field(default=None, serialization_alias="openNow")
+    weekday_descriptions: list[str] = Field(
+        default_factory=list, serialization_alias="weekdayDescriptions"
+    )
+
+
 class ParkingFacilityResponse(BaseModel):
     id: str
     name: str | None
@@ -59,6 +78,12 @@ class ParkingRecommendationResponse(BaseModel):
         serialization_alias="verificationStatus"
     )
     source: str
+    rating: float | None = Field(default=None, ge=0, le=5)
+    rating_count: int | None = Field(default=None, ge=0, serialization_alias="ratingCount")
+    opening_hours: OpeningHoursResponse | None = Field(
+        default=None, serialization_alias="openingHours"
+    )
+    photos: list[PlacePhotoResponse] = Field(default_factory=list)
 
 
 class ParkingRecommendationSearchResponse(BaseModel):

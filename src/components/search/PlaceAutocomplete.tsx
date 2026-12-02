@@ -1,11 +1,30 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Loader2, MapPin, Search } from 'lucide-react';
+import { Briefcase, Clock, Home, Loader2, MapPin, Search } from 'lucide-react';
 
 import { searchDestinations } from '@/services/destinations';
 import type { Coordinate, Destination } from '@/types/smartpark';
 
 const MINIMUM_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 300;
+
+/** A saved or recent place offered while the field is focused and empty. */
+export type IdleItem = {
+  key: string;
+  place: Destination;
+  title: string;
+  subtitle?: string | null;
+  kind: 'home' | 'work' | 'recent';
+};
+
+type Row = {
+  key: string;
+  place: Destination;
+  title: string;
+  subtitle: string | null;
+  kind: IdleItem['kind'] | 'result';
+};
+
+const icons = { home: Home, work: Briefcase, recent: Clock, result: MapPin } as const;
 
 type Props = {
   /** Class that identifies the field for layout, e.g. the route-line dot. */
@@ -23,6 +42,9 @@ type Props = {
   subject: string;
   /** Keep the label for screen readers only (the field has its own visible context). */
   hideLabel?: boolean;
+  /** Saved and recent places, shown when the empty field has focus. */
+  idleItems?: IdleItem[];
+  onFocusChange?: (focused: boolean) => void;
   children?: ReactNode;
 };
 
@@ -39,6 +61,8 @@ export default function PlaceAutocomplete({
   disabled = false,
   subject,
   hideLabel = false,
+  idleItems = [],
+  onFocusChange,
   children,
 }: Props) {
   const id = useId();
@@ -47,6 +71,7 @@ export default function PlaceAutocomplete({
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
 
   const query = value.trim();
   const biasLatitude = bias?.latitude;
@@ -95,34 +120,59 @@ export default function PlaceAutocomplete({
     };
   }, [query, selectedName, biasLatitude, biasLongitude, disabled, subject]);
 
+  const showIdle = focused && !disabled && query.length === 0 && idleItems.length > 0;
+  const showResults = isOpen && query.length >= MINIMUM_QUERY_LENGTH;
+  const rows: Row[] = showIdle
+    ? idleItems.map((item) => ({
+        key: item.key,
+        place: item.place,
+        title: item.title,
+        subtitle: item.subtitle ?? item.place.address,
+        kind: item.kind,
+      }))
+    : results.map((place) => ({
+        key: place.id,
+        place,
+        title: place.name,
+        subtitle: place.address,
+        kind: 'result',
+      }));
+  const listOpen = showIdle || showResults;
+
+  const updateFocus = (next: boolean) => {
+    setFocused(next);
+    onFocusChange?.(next);
+  };
+
   const choose = (place: Destination) => {
     onPick(place);
     setResults([]);
     setIsOpen(false);
     setActiveIndex(-1);
+    updateFocus(false);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Escape') {
       setIsOpen(false);
       setActiveIndex(-1);
+      updateFocus(false);
       return;
     }
-    if (!isOpen || results.length === 0) return;
+    if (!listOpen || rows.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((index) => (index + 1) % results.length);
+      setActiveIndex((index) => (index + 1) % rows.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((index) => (index <= 0 ? results.length - 1 : index - 1));
+      setActiveIndex((index) => (index <= 0 ? rows.length - 1 : index - 1));
     } else if (event.key === 'Enter' && activeIndex >= 0) {
       event.preventDefault();
-      choose(results[activeIndex]);
+      choose(rows[activeIndex].place);
     }
   };
 
   const listboxId = `${id}-list`;
-  const showList = isOpen && query.length >= MINIMUM_QUERY_LENGTH;
 
   return (
     <div className={`sp-field ${className}`}>
@@ -140,7 +190,7 @@ export default function PlaceAutocomplete({
           role="combobox"
           disabled={disabled}
           aria-autocomplete="list"
-          aria-expanded={showList}
+          aria-expanded={listOpen}
           aria-controls={listboxId}
           aria-activedescendant={activeIndex >= 0 ? `${id}-option-${activeIndex}` : undefined}
           onChange={(event) => {
@@ -152,42 +202,53 @@ export default function PlaceAutocomplete({
             setIsOpen(true);
           }}
           onFocus={() => {
+            updateFocus(true);
+            setActiveIndex(-1);
             if (query.length >= MINIMUM_QUERY_LENGTH && query !== selectedName) setIsOpen(true);
           }}
+          onBlur={() => updateFocus(false)}
           onKeyDown={handleKeyDown}
         />
         {isLoading && (
           <Loader2 aria-label={`Searching ${subject}`} className="sp-input-spinner sp-spin" />
         )}
       </div>
-      {showList && (
-        <ul id={listboxId} role="listbox" aria-label={`Suggested ${subject}`} className="sp-listbox">
-          {error ? (
+      {listOpen && (
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-label={showIdle ? `Saved and recent ${subject}` : `Suggested ${subject}`}
+          className="sp-listbox"
+        >
+          {showResults && error ? (
             <li role="alert" className="sp-listbox-note sp-listbox-note--error">
               {error}
             </li>
-          ) : !isLoading && results.length === 0 ? (
+          ) : showResults && !isLoading && rows.length === 0 ? (
             <li className="sp-listbox-note">No matching places found.</li>
           ) : (
-            results.map((place, index) => (
-              <li key={place.id} role="presentation">
-                <button
-                  id={`${id}-option-${index}`}
-                  type="button"
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  className="sp-option-row"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(place)}
-                >
-                  <MapPin aria-hidden="true" />
-                  <span>
-                    <strong>{place.name}</strong>
-                    {place.address && <small>{place.address}</small>}
-                  </span>
-                </button>
-              </li>
-            ))
+            rows.map((row, index) => {
+              const Icon = icons[row.kind];
+              return (
+                <li key={row.key} role="presentation">
+                  <button
+                    id={`${id}-option-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    className="sp-option-row"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(row.place)}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>
+                      <strong>{row.title}</strong>
+                      {row.subtitle && <small>{row.subtitle}</small>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })
           )}
         </ul>
       )}

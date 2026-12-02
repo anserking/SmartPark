@@ -7,6 +7,9 @@ import type {
   VehicleType,
 } from '@/types/smartpark';
 
+export const DEFAULT_RADIUS_METERS = 2000;
+export const WIDE_RADIUS_METERS = 5000;
+
 const parkingRecommendationSchema: z.ZodType<ParkingRecommendation> = z.object({
   id: z.string(),
   name: z.string().nullable(),
@@ -32,6 +35,22 @@ const parkingRecommendationSchema: z.ZodType<ParkingRecommendation> = z.object({
   ]),
   verificationStatus: z.enum(['verified', 'unverified']),
   source: z.string(),
+  rating: z.number().min(0).max(5).nullable(),
+  ratingCount: z.number().int().nonnegative().nullable(),
+  openingHours: z
+    .object({
+      openNow: z.boolean().nullable(),
+      weekdayDescriptions: z.array(z.string()),
+    })
+    .nullable(),
+  photos: z.array(
+    z.object({
+      name: z.string(),
+      width: z.number().nullable(),
+      height: z.number().nullable(),
+      authors: z.array(z.object({ name: z.string(), uri: z.string().nullable() })),
+    }),
+  ),
 });
 
 const responseSchema = z.object({
@@ -45,12 +64,13 @@ export async function getParkingRecommendations(
   vehicleType: VehicleType,
   userLocation?: Coordinate | null,
   signal?: AbortSignal,
+  radiusMeters = DEFAULT_RADIUS_METERS,
 ): Promise<ParkingRecommendation[]> {
   const parameters = new URLSearchParams({
     latitude: String(destination.latitude),
     longitude: String(destination.longitude),
     vehicle_type: vehicleType,
-    radius_meters: '2000',
+    radius_meters: String(radiusMeters),
     limit: '5',
     destination_name: destinationName,
   });

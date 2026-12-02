@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-import PlaceAutocomplete from '@/components/search/PlaceAutocomplete';
+import PlaceAutocomplete, { type IdleItem } from '@/components/search/PlaceAutocomplete';
+import { useResolvedPlaces, useSavedPlaces } from '@/hooks/useSavedPlaces';
 import { useNavigationStore } from '@/stores/navigationStore';
-import type { Coordinate } from '@/types/smartpark';
+import type { Coordinate, Destination } from '@/types/smartpark';
 
 export type DestinationSeed = { text: string; nonce: number };
 
@@ -26,6 +27,7 @@ export default function DestinationSearch({
   const selectDestination = useNavigationStore((state) => state.selectDestination);
   const clearDestination = useNavigationStore((state) => state.clearDestination);
   const [query, setQuery] = useState(selectedDestination?.name ?? '');
+  const [focused, setFocused] = useState(false);
   const selectedName = selectedDestination?.name ?? null;
 
   // Keep the text in step with the destination when it is set or cleared elsewhere
@@ -52,6 +54,43 @@ export default function DestinationSearch({
     if (seedText !== undefined) setQuery(seedText);
   }, [seedNonce, seedText]);
 
+  // Saved and recent places are stored as IDs; names are fetched fresh while the field has focus.
+  const { state: places, addRecent } = useSavedPlaces();
+  const homeId = places.saved.home;
+  const workId = places.saved.work;
+  const recentIds = places.recents;
+  const placeIds = useMemo(() => {
+    const saved = [homeId, workId].filter((id): id is string => !!id);
+    return [...saved, ...recentIds.filter((id) => !saved.includes(id))];
+  }, [homeId, workId, recentIds]);
+  const resolved = useResolvedPlaces(placeIds, focused && !disabled && !selectedName);
+  const idleItems = useMemo<IdleItem[]>(() => {
+    const items: IdleItem[] = [];
+    const add = (id: string | undefined, kind: IdleItem['kind'], title?: string) => {
+      const place = id ? resolved.get(id) : undefined;
+      if (!id || !place) return;
+      items.push({
+        key: `${kind}-${id}`,
+        place,
+        title: title ?? place.name,
+        subtitle: title ? place.name : place.address,
+        kind,
+      });
+    };
+    add(homeId, 'home', 'Home');
+    add(workId, 'work', 'Work');
+    for (const id of recentIds) {
+      if (id !== homeId && id !== workId) add(id, 'recent');
+    }
+    return items;
+  }, [homeId, workId, recentIds, resolved]);
+
+  const pick = (destination: Destination) => {
+    selectDestination(destination);
+    setQuery(destination.name);
+    if (destination.placeId) addRecent(destination.placeId);
+  };
+
   return (
     <PlaceAutocomplete
       className={variant === 'pill' ? 'sp-pill-search' : 'sp-destination-search'}
@@ -63,14 +102,13 @@ export default function DestinationSearch({
       selectedName={selectedName}
       bias={bias}
       disabled={disabled}
+      idleItems={idleItems}
+      onFocusChange={setFocused}
       onValueChange={(value) => {
         if (selectedDestination) clearDestination();
         setQuery(value);
       }}
-      onPick={(destination) => {
-        selectDestination(destination);
-        setQuery(destination.name);
-      }}
+      onPick={pick}
     />
   );
 }

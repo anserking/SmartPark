@@ -8,12 +8,13 @@ const coordinateSchema = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
-const destinationSchema: z.ZodType<Destination> = z.object({
+export const destinationSchema: z.ZodType<Destination> = z.object({
   id: z.string(),
   name: z.string(),
   category: z.string().nullable(),
   address: z.string().nullable(),
   location: coordinateSchema,
+  placeId: z.string().nullable().optional(),
 });
 
 const destinationSearchResponseSchema = z.object({

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.admin import router as admin_router
 from app.api.destinations import router as destinations_router
 from app.api.parking import router as parking_router
+from app.api.places import router as places_router
 from app.api.routes import router as routes_router
 from app.core.config import settings
 from app.db.session import get_db
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title=settings.app_name)
 app.include_router(destinations_router)
 app.include_router(parking_router)
+app.include_router(places_router)
 app.include_router(routes_router)
 app.include_router(admin_router)
 app.add_middleware(

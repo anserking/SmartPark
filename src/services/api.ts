@@ -28,6 +28,11 @@ function getErrorMessage(payload: unknown, status: number): string {
   return `API request failed (${status})`;
 }
 
+/** Absolute URL for an API path, for places the browser loads directly (such as images). */
+export function apiUrl(path: string): string {
+  return new URL(path.replace(/^\/+/, ''), `${apiBaseUrl}/`).toString();
+}
+
 export async function apiRequest<T>(
   path: string,
   schema: z.ZodType<T>,

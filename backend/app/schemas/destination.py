@@ -16,6 +16,8 @@ class DestinationResponse(BaseModel):
     category: str | None
     address: str | None
     location: CoordinateResponse
+    # Google place ID: safe to keep, unlike names and addresses, so saved places can be looked up again.
+    place_id: str | None = Field(default=None, serialization_alias="placeId")
 
 
 class DestinationSearchResponse(BaseModel):
