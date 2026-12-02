@@ -1,0 +1,69 @@
+.sp-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--sp-canvas);
+}
+
+.sp-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.sp-map-error {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sp-danger-bg);
+  color: var(--sp-danger);
+  font-size: 14px;
+}
+
+/* Marker content (advanced markers anchor at the bottom centre). */
+.sp-pin {
+  --sp-pin-fill: var(--sp-pin-parking);
+  position: relative;
+  transform-origin: 50% 100%;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.sp-pin svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
+}
+
+.sp-pin svg path {
+  fill: var(--sp-pin-fill);
+  stroke: var(--sp-pin-stroke);
+  stroke-width: 3;
+}
+
+.sp-pin svg text {
+  fill: #fff;
+  font: 700 16px Arial, sans-serif;
+}
+
+.sp-pin--destination { --sp-pin-fill: var(--sp-pin-destination); }
+.sp-pin--destination.is-muted { --sp-pin-fill: var(--sp-pin-destination-muted); opacity: 0.9; }
+.sp-pin--parking.is-selected { --sp-pin-fill: var(--sp-pin-parking-selected); transform: scale(1.18); }
+.sp-pin--parking.is-selected svg text { fill: var(--sp-pin-stroke); }
+
+.sp-pin--user { transform: translateY(50%); }
+
+.sp-pin-dot {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--sp-pin-stroke);
+  border-radius: 50%;
+  background: var(--sp-pin-user);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-pin-user) 25%, transparent), 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-pin { transition: none; }
+}

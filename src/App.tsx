@@ -8,12 +8,6 @@ import Layout from './components/Layout';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const ParkingSpotsPage = lazy(() => import('./pages/ParkingSpotsPage'));
-const ParkingSessionsPage = lazy(() => import('./pages/ParkingSessionsPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const RewardsPage = lazy(() => import('./pages/RewardsPage'));
-const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 function App() {
@@ -36,12 +30,6 @@ function App() {
             <Route path="/" element={<Layout />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="parking-spots" element={<ParkingSpotsPage />} />
-              <Route path="sessions" element={<ParkingSessionsPage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="rewards" element={<RewardsPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
               <Route path="admin" element={<AdminPage />} />
             </Route>
           </Routes>

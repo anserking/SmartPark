@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
+import "./styles/tokens.css";
+import "./styles/header.css";
 import App from "./App.tsx";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

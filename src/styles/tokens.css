@@ -1,0 +1,97 @@
+/*
+ * SmartPark design tokens.
+ * Every colour used by the trip experience, header and map pins lives here as a
+ * light/dark pair. The dark values apply when next-themes puts `.dark` on <html>.
+ * Do not hard-code colours in component CSS; add a token instead.
+ */
+:root {
+  --sp-ink: #182b30;
+  --sp-muted: #5b6d71;
+  --sp-line: #e1e9e7;
+  --sp-canvas: #e7eeed;
+  --sp-surface: #ffffff;
+  --sp-surface-field: #f9fbfa;
+  --sp-surface-sunken: #eff3f2;
+  --sp-field-border: #d3dfdb;
+  --sp-handle: #c8d4d1;
+  --sp-shadow: rgba(24, 43, 48, 0.14);
+
+  --sp-green: #156b56;
+  --sp-green-strong: #0c5945;
+  --sp-green-tint: #e8f3ef;
+  --sp-green-tint-strong: #edf8f2;
+  --sp-green-hover-border: #9fc8b8;
+  --sp-green-hover-bg: #f8fcfa;
+
+  --sp-action: #156b56;
+  --sp-action-hover: #0c5945;
+  --sp-on-action: #ffffff;
+  --sp-disabled-bg: #e0e9e5;
+  --sp-disabled-fg: #5f726b;
+
+  --sp-blue: #2665bf;
+  --sp-blue-strong: #164e9c;
+  --sp-blue-tint: #eaf1fc;
+  --sp-focus: rgba(38, 101, 191, 0.6);
+
+  --sp-warn: #a34d31;
+  --sp-danger: #9f4229;
+  --sp-danger-bg: #fff3ef;
+  --sp-state-bg: #f5f9f7;
+
+  --sp-route-drive: #2563eb;
+  --sp-route-walk: #198754;
+
+  --sp-pin-user: #2665bf;
+  --sp-pin-destination: #df6949;
+  --sp-pin-destination-muted: #a9b4b1;
+  --sp-pin-parking: #156b56;
+  --sp-pin-parking-selected: #0c5945;
+  --sp-pin-stroke: #ffffff;
+}
+
+.dark {
+  --sp-ink: #e6efed;
+  --sp-muted: #9db1ad;
+  --sp-line: #2a3a3e;
+  --sp-canvas: #0f1719;
+  --sp-surface: #162124;
+  --sp-surface-field: #1d2b2f;
+  --sp-surface-sunken: #223236;
+  --sp-field-border: #35484c;
+  --sp-handle: #3b4b4f;
+  --sp-shadow: rgba(0, 0, 0, 0.5);
+
+  --sp-green: #5fcfa9;
+  --sp-green-strong: #8fe3c6;
+  --sp-green-tint: #1c3a31;
+  --sp-green-tint-strong: #1a3a30;
+  --sp-green-hover-border: #3f7d69;
+  --sp-green-hover-bg: #1b2c2c;
+
+  --sp-action: #1a7f66;
+  --sp-action-hover: #176f59;
+  --sp-on-action: #ffffff;
+  --sp-disabled-bg: #243134;
+  --sp-disabled-fg: #8aa09b;
+
+  --sp-blue: #7aa8f0;
+  --sp-blue-strong: #a9c6f6;
+  --sp-blue-tint: #1b2a44;
+  --sp-focus: rgba(122, 168, 240, 0.75);
+
+  --sp-warn: #f0a58a;
+  --sp-danger: #f4a58f;
+  --sp-danger-bg: #3a2019;
+  --sp-state-bg: #1b282b;
+
+  --sp-route-drive: #6b9bff;
+  --sp-route-walk: #4fd39a;
+
+  --sp-pin-user: #5b94f0;
+  --sp-pin-destination: #f07a5a;
+  --sp-pin-destination-muted: #6b7a77;
+  --sp-pin-parking: #1f9275;
+  --sp-pin-parking-selected: #5fcfa9;
+  --sp-pin-stroke: #0f1719;
+}

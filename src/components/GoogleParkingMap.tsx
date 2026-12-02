@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadMaps, type MapView, type Marker, type MapsApi } from './GoogleSmartParkMap';
+import { loadMaps } from '@/lib/googleMaps';
 import type { ParkingSpot } from '@/types';
 
 type Location = { latitude: number; longitude: number };
@@ -14,9 +14,9 @@ type Props = {
 
 export default function GoogleParkingMap({ center, spots, selectedLocation, onSelectSpot, onLocationChange }: Props) {
   const elementRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<MapView | null>(null);
-  const markersRef = useRef<Marker[]>([]);
-  const [maps, setMaps] = useState<MapsApi | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const markersRef = useRef<google.maps.Marker[]>([]);
+  const [maps, setMaps] = useState<typeof google.maps | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
