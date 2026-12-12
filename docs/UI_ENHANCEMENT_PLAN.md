@@ -127,6 +127,37 @@ Dolmen Mall – Clifton search) on 2026-12-02. Baseline: 10 frontend tests pass,
   a Routes call per option (extra cost), so it is left for Phase 3 with the route steps.
 - Checks: `tsc` clean, 32 frontend and 60 backend tests pass, production build passes, Biome 41 findings.
 
+**Phase 3: done (2026-12-02), not committed.**
+- Backend: route responses now carry turn-by-turn `steps` (instruction, extra line, maneuver, distance, start/end) with
+  invisible direction marks removed, and `trafficAware` (car and bike routes request traffic-aware ETAs; walking
+  cannot). New `drive_times` helper makes one batched Routes matrix call so each parking option can show a real drive
+  time from the user; if it fails the straight-line distance is shown instead. 5 new backend tests (65 total).
+- Journey UI: a Plan, Drive, Park, Walk, Arrive stepper; a next-instruction banner (arrow, distance, text) above the
+  map on phones and in the panel on desktop; arrival clock time, time left and distance to go; "Time includes current
+  traffic"; a collapsible list of all steps with the current one marked; an off-route warning.
+- Live guidance follows the real device position only. If the start was pinned or chosen, progress describes the
+  planned route from its start (the panel says so). Progress is forward-only and measured along the route, projected
+  onto its line segments, so loops and fast position jumps do not confuse the banner. The route maths is unit-tested.
+- Follow camera: while navigating the map follows the live position and stops when the user drags; the locate button
+  becomes "re-centre". The traveller shows as a dot, a car or bike while driving, and a walker on foot, at the live
+  position (or the parking spot when no live position exists). The destination pops when the walk begins.
+- Near-parking prompt: within 60 m of the chosen spot the panel asks "Have you parked?" with Yes or Not yet.
+  It never assumes; confirmation stays manual.
+- Arrival: summary of drive, walk, planned total and actual trip time; "Save my parked car" (optional note) is offered
+  once parked and on arrival. The home screen then shows "Your parked car" with Show on map, Walk to it and Clear,
+  plus a car pin. Only the spot's coordinates, the note and the time are stored, in this browser, for 48 hours.
+- Open in Google Maps buttons for the drive and walk legs (coordinates only; the device location is used as the origin
+  when live).
+- Verified live in the preview with a simulated device location: real route steps and traffic ETA, banner and ETA
+  updating along the real route, step advance, the near-parking prompt and dismissal, park, save-car with a note,
+  walking banner and ETA, arrival summary, home car card, on a phone-size light viewport; guidance panel on a
+  desktop dark viewport. Real GPS on a moving device was not tested.
+- Not verified live: drive times on the cards. Google refused the Routes matrix request for this API key
+  (403 PERMISSION_DENIED), so cards fall back to straight-line "from you" distance. Enabling the Routes API
+  matrix method for the key should make them appear; the batching and fallback are covered by tests.
+- Not done: the parking pin does not shrink away (it simply leaves the map), and there is no re-routing.
+- Checks: `tsc` clean, 50 frontend and 65 backend tests pass, production build passes, Biome 41 findings.
+
 ## 3. Implementation plan
 
 Each phase leaves the app working and ends with: `npm test`, `npx tsc --noEmit`, a mobile + desktop

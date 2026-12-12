@@ -1,7 +1,8 @@
-import { forwardRef } from 'react';
+import { forwardRef, type ReactNode } from 'react';
 import { Crosshair, MapPin, Pencil, X } from 'lucide-react';
 
 import DestinationSearch, { type DestinationSeed } from '@/components/DestinationSearch';
+import InstallButton from '@/components/InstallButton';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import CategoryChips from '@/components/trip/CategoryChips';
 import type { Coordinate, Destination } from '@/types/smartpark';
@@ -16,6 +17,8 @@ type Props = {
   onEditRoute: () => void;
   onCancel: () => void;
   onPickCategory: (query: string) => void;
+  /** Extra cards under the bar: the saved car at home, the next instruction while navigating. */
+  children?: ReactNode;
 };
 
 /**
@@ -32,6 +35,7 @@ const MobileTripBar = forwardRef<HTMLElement, Props>(function MobileTripBar(
     onEditRoute,
     onCancel,
     onPickCategory,
+    children,
   },
   ref,
 ) {
@@ -51,7 +55,9 @@ const MobileTripBar = forwardRef<HTMLElement, Props>(function MobileTripBar(
             From: {sourceLabel ?? 'choose a start'}
           </button>
           <CategoryChips onPick={onPickCategory} className="sp-chip--float" />
+          <InstallButton className="sp-chip sp-chip--float" />
         </div>
+        {children}
       </header>
     );
   }
@@ -92,6 +98,7 @@ const MobileTripBar = forwardRef<HTMLElement, Props>(function MobileTripBar(
           </button>
         )}
       </section>
+      {children}
     </header>
   );
 });

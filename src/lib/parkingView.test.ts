@@ -27,6 +27,8 @@ function spot(id: string, overrides: Partial<ParkingRecommendation> = {}): Parki
     destinationDistanceMeters: 100,
     destinationDistanceMethod: 'straight_line',
     userDistanceMeters: null,
+    userDriveSeconds: null,
+    userDriveMeters: null,
     availabilityStatus: 'unknown',
     verificationStatus: 'unverified',
     source: 'google_maps',

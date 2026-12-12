@@ -35,3 +35,7 @@ venv/
 backend/.env
 backend/.ruff_cache/
 backend/.mypy_cache/
+
+# Playwright
+test-results/
+playwright-report/

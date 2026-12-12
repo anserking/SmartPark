@@ -20,7 +20,9 @@ from app.schemas.parking import (
     ParkingRecommendationSearchResponse,
     ParkingSearchResponse,
 )
+from app.schemas.routing import RouteCoordinate
 from app.services.geography import validate_coordinate
+from app.services.google_routes import GoogleRoutesClient, google_routes_client
 from app.services.google_places import GooglePlacesClient
 from app.services.parking_normalization import NormalizedParking
 from app.services.place_media import PlacePhoto
@@ -30,6 +32,7 @@ from app.services.parking_recommendations import (
     rank_parking_recommendations,
 )
 from app.services.providers import GeographicProviderError
+from app.services.routing import RoutingConfigurationError
 
 router = APIRouter(prefix="/api/parking", tags=["parking"])
 
@@ -54,6 +57,10 @@ class _ParkingDetails:
 
 def get_google_places_client() -> GooglePlacesClient:
     return GooglePlacesClient()
+
+
+def get_routes_client() -> GoogleRoutesClient:
+    return google_routes_client
 
 
 def _straight_line_distance_meters(
@@ -139,6 +146,7 @@ def _recommendation_response(
     details: _ParkingDetails,
     user_latitude: float | None,
     user_longitude: float | None,
+    drive: tuple[float, float] | None = None,
 ) -> ParkingRecommendationResponse:
     candidate = details.candidate
     user_distance = (
@@ -172,6 +180,8 @@ def _recommendation_response(
         destination_distance_meters=ranked.destination_distance_meters,
         destination_distance_method=ranked.distance_method,
         user_distance_meters=user_distance,
+        user_drive_seconds=drive[0] if drive else None,
+        user_drive_meters=drive[1] if drive else None,
         availability_status=details.availability_status,
         verification_status=details.verification_status,
         source=details.source,
@@ -215,6 +225,7 @@ async def recommend_parking(
     user_longitude: Annotated[float | None, Query(ge=-180, le=180)] = None,
     db: Session = Depends(get_db),
     provider: GooglePlacesClient = Depends(get_google_places_client),
+    routes_provider: GoogleRoutesClient = Depends(get_routes_client),
 ) -> ParkingRecommendationSearchResponse:
     if (user_latitude is None) != (user_longitude is None):
         raise HTTPException(
@@ -351,6 +362,27 @@ async def recommend_parking(
     # in the list (labelled by the client) because hours can be wrong or change soon.
     ranked.sort(key=lambda item: details_by_id[item.candidate.id].open_now is False)
     ranked = ranked[:limit]
+
+    # One batched request gives real drive times from the user to every option shown.
+    # It is a nicety: if it fails, the straight-line distance is still returned.
+    drive_by_id: dict[str, tuple[float, float]] = {}
+    if user_latitude is not None and user_longitude is not None and ranked:
+        try:
+            drives = await routes_provider.drive_times(
+                RouteCoordinate(latitude=user_latitude, longitude=user_longitude),
+                [
+                    RouteCoordinate(
+                        latitude=item.candidate.latitude,
+                        longitude=item.candidate.longitude,
+                    )
+                    for item in ranked
+                ],
+            )
+        except (GeographicProviderError, RoutingConfigurationError, ValueError):
+            drives = []
+        for item, drive in zip(ranked, drives):
+            if drive is not None:
+                drive_by_id[item.candidate.id] = drive
     distance_method = ranked[0].distance_method if ranked else "straight_line"
     return ParkingRecommendationSearchResponse(
         results=[
@@ -359,6 +391,7 @@ async def recommend_parking(
                 details_by_id[recommendation.candidate.id],
                 user_latitude,
                 user_longitude,
+                drive_by_id.get(recommendation.candidate.id),
             )
             for recommendation in ranked
         ],

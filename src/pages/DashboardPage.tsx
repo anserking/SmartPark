@@ -6,7 +6,9 @@ import type { DestinationSeed } from '@/components/DestinationSearch';
 import SmartParkMap from '@/components/GoogleSmartParkMap';
 import type { SourceSelection } from '@/components/SourceLocationSearch';
 import BottomSheet, { type SheetHeights, type SheetSnap } from '@/components/trip/BottomSheet';
+import FindMyCarCard from '@/components/trip/FindMyCarCard';
 import JourneyGuidance from '@/components/trip/JourneyGuidance';
+import NextStepBanner from '@/components/trip/NextStepBanner';
 import MobileTripBar from '@/components/trip/MobileTripBar';
 import ParkingActions from '@/components/trip/ParkingActions';
 import { ParkingHeading, ParkingList } from '@/components/trip/ParkingResults';
@@ -14,8 +16,11 @@ import RouteEditor from '@/components/trip/RouteEditor';
 import type { RouteFieldsProps } from '@/components/trip/RouteFields';
 import TripPlanner from '@/components/trip/TripPlanner';
 import { useGeolocation } from '@/hooks/useGeolocation';
+import { useParkedCar } from '@/hooks/useParkedCar';
+import { useRouteProgress } from '@/hooks/useRouteProgress';
 import { useElementHeight, useMediaQuery, useViewportHeight } from '@/hooks/useLayout';
 import { useTripRoutes } from '@/hooks/useTripRoutes';
+import { distanceMeters } from '@/lib/routeMath';
 import {
   availableSorts,
   bestMatch,
@@ -40,6 +45,8 @@ import '@/styles/dashboard.css';
 
 // Tall enough for the heading and the always-visible action footer.
 const PEEK_HEIGHT = 212;
+// Close enough to ask whether the user has parked. Never assumed: confirmation stays manual.
+const NEAR_PARKING_METERS = 60;
 
 export default function DashboardPage() {
   const { position, isLoading: locationLoading, error: locationError } = useGeolocation();
@@ -54,6 +61,8 @@ export default function DashboardPage() {
   const [sortMode, setSortMode] = useState<SortMode>('closest');
   const [openNowOnly, setOpenNowOnly] = useState(false);
   const [radiusMeters, setRadiusMeters] = useState(DEFAULT_RADIUS_METERS);
+  const [dismissedNear, setDismissedNear] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ location: Coordinate; nonce: number } | null>(null);
 
   const setCurrentLocation = useNavigationStore((state) => state.setCurrentLocation);
   const selectedDestination = useNavigationStore((state) => state.selectedDestination);
@@ -74,6 +83,19 @@ export default function DashboardPage() {
   const trip = useTripRoutes(sourceLocation);
   const tripLocked = status !== 'idle' && status !== 'destination_selected';
   const planning = status === 'destination_selected';
+  const { car: parkedCar, clear: clearParkedCar } = useParkedCar();
+
+  // Live guidance only follows the real device position. A pinned start is not where the
+  // traveller is, so progress then describes the planned route from its start.
+  const livePosition = !sourceSelection && position ? position : null;
+  const activeRoute = status === 'driving' ? drivingRoute : status === 'walking' ? walkingRoute : null;
+  const progress = useRouteProgress(activeRoute, livePosition);
+  const nearParking =
+    status === 'driving' &&
+    !dismissedNear &&
+    !!livePosition &&
+    !!selectedParking &&
+    distanceMeters(livePosition, selectedParking.location) < NEAR_PARKING_METERS;
 
   const searchBias = useMemo(
     () => (position ? { latitude: position.latitude, longitude: position.longitude } : undefined),
@@ -88,6 +110,7 @@ export default function DashboardPage() {
 
   // A new destination or vehicle starts planning over.
   const cancelTrip = trip.cancel;
+  const resetLegs = trip.resetLegs;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the identity of the destination or vehicle is the trigger
   useEffect(() => {
     cancelTrip();
@@ -98,7 +121,9 @@ export default function DashboardPage() {
     setSortMode('closest');
     setOpenNowOnly(false);
     setRadiusMeters(DEFAULT_RADIUS_METERS);
-  }, [selectedDestination?.id, vehicleType, cancelTrip]);
+    setDismissedNear(false);
+    resetLegs();
+  }, [selectedDestination?.id, vehicleType, cancelTrip, resetLegs]);
 
   const {
     data: spots,
@@ -254,6 +279,27 @@ export default function DashboardPage() {
     destinationSeed,
   };
 
+  const carCard =
+    parkedCar && status === 'idle' ? (
+      <FindMyCarCard
+        car={parkedCar}
+        onShow={() =>
+          setFocusRequest((previous) => ({
+            location: parkedCar.location,
+            nonce: (previous?.nonce ?? 0) + 1,
+          }))
+        }
+        onClear={clearParkedCar}
+      />
+    ) : null;
+  const navigating = status === 'driving' || status === 'walking';
+  const topExtra =
+    navigating && activeRoute && progress ? (
+      <NextStepBanner route={activeRoute} progress={progress} live={!!livePosition} />
+    ) : (
+      carCard
+    );
+
   const errorMessage = trip.error && (
     <p role="alert" className="sp-action-error">
       {trip.error}
@@ -284,6 +330,9 @@ export default function DashboardPage() {
           sourceName={sourceSelection?.name ?? 'Your location'}
           onMapClick={handleMapClick}
           highlightedSpotId={highlightedSpotId}
+          liveLocation={livePosition}
+          carLocation={status === 'idle' ? (parkedCar?.location ?? null) : null}
+          focusRequest={focusRequest}
           topInset={isStacked ? topBarHeight + 8 : 0}
         />
       </div>
@@ -299,7 +348,9 @@ export default function DashboardPage() {
           onEditRoute={() => setEditingRoute(true)}
           onCancel={handleResetJourney}
           onPickCategory={handlePickCategory}
-        />
+        >
+          {topExtra}
+        </MobileTripBar>
       ) : (
         <TripPlanner
           {...fieldProps}
@@ -324,8 +375,10 @@ export default function DashboardPage() {
         </button>
       )}
 
+      {/* The intro is focusable so keyboard users can scroll it when the window is short. */}
       {!isStacked && !selectedDestination && (
-        <section className="sp-empty-guide" aria-label="How SmartPark works">
+        <section className="sp-empty-guide" aria-label="How SmartPark works" tabIndex={0}>
+          {carCard}
           <p className="sp-eyebrow">YOUR LAST MILE, SORTED</p>
           <h2>From destination to parking in a few taps.</h2>
           <ol>
@@ -405,10 +458,17 @@ export default function DashboardPage() {
                 status={status}
                 destination={selectedDestination}
                 selectedParking={selectedParking}
-                drivingRoute={drivingRoute}
-                walkingRoute={walkingRoute}
+                vehicleType={vehicleType}
+                route={activeRoute}
+                progress={progress}
+                live={!!livePosition}
+                origin={sourceLocation ?? null}
+                legs={trip.legs}
+                nearParking={nearParking}
                 isRouting={trip.isRouting}
+                showBanner={!isStacked}
                 onParked={() => trip.runAction(confirmParking)}
+                onNotYet={() => setDismissedNear(true)}
                 onStartWalking={trip.startWalking}
                 onArrived={() => trip.runAction(completeJourney)}
                 onReset={handleResetJourney}

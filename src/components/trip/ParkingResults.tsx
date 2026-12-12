@@ -1,7 +1,7 @@
 import { AlertCircle, Check, MapPin, Star } from 'lucide-react';
 
 import SavePlaceControl from '@/components/trip/SavePlaceControl';
-import { formatDistance } from '@/lib/format';
+import { formatDistance, formatDuration } from '@/lib/format';
 import {
   estimateWalkMinutes,
   feeLabel,
@@ -193,8 +193,8 @@ export function ParkingList({
         </ul>
       )}
       <p className="sp-distance-note">
-        Google doesn’t confirm whether these places have space. Distances are straight-line
-        estimates and walk times are rough; your driving route follows roads.
+        Google doesn’t confirm whether these places have space. Distances to the destination are
+        straight-line estimates and walk times are rough; drive times use current traffic.
       </p>
     </div>
   );
@@ -266,8 +266,15 @@ function ParkingCard({ spot, rank, selected, bestReason, onSelect, onHighlight }
               </span>
             )}
             <span>≈ {estimateWalkMinutes(spot.destinationDistanceMeters)} min walk</span>
-            {spot.userDistanceMeters !== null && (
-              <span>{formatDistance(spot.userDistanceMeters)} from you</span>
+            {spot.userDriveSeconds !== null ? (
+              <span>
+                {formatDuration(spot.userDriveSeconds)} drive
+                {spot.userDriveMeters !== null && ` · ${formatDistance(spot.userDriveMeters)}`}
+              </span>
+            ) : (
+              spot.userDistanceMeters !== null && (
+                <span>{formatDistance(spot.userDistanceMeters)} from you</span>
+              )
             )}
             {fee && <span>{fee}</span>}
             {bikeOnly && <span>Bikes only</span>}

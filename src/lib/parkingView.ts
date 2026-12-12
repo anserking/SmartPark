@@ -37,7 +37,7 @@ export function todaysHours(hours: OpeningHours | null, now: Date = new Date()):
 
 export function feeLabel(spot: Pick<ParkingRecommendation, 'fee' | 'hourlyFee'>): string | null {
   if (spot.hourlyFee !== null) return `PKR ${spot.hourlyFee}/hour`;
-  return spot.fee && spot.fee.trim() ? spot.fee.trim() : null;
+  return spot.fee?.trim() || null;
 }
 
 export function availableSorts(spots: ParkingRecommendation[]): SortMode[] {

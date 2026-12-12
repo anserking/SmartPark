@@ -2,17 +2,18 @@
   "name": "SmartPark — Parking and navigation in Karachi",
   "short_name": "SmartPark",
   "description": "Find parking near your destination and continue on foot.",
+  "id": "/",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f0e7",
-  "theme_color": "#496348",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#156b56",
+  "categories": ["navigation", "travel"],
   "icons": [
-    {
-      "src": "/smartpark-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/smartpark-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

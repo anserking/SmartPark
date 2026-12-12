@@ -61,3 +61,30 @@
 @media (max-width: 1023px) {
   .sp-header--desktop-only { display: none; }
 }
+
+.sp-header-actions { display: flex; align-items: center; gap: 4px; }
+.sp-theme-switch svg { flex: 0 0 auto; }
+
+/* Offline notice: a thin bar under the header on desktop, floating over the map on phones. */
+.sp-offline {
+  position: fixed;
+  z-index: 2000;
+  top: 64px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--sp-danger-bg);
+  color: var(--sp-danger);
+  box-shadow: 0 4px 18px var(--sp-shadow);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.sp-offline svg { width: 16px; height: 16px; flex: 0 0 auto; }
+@media (max-width: 1023px) { .sp-offline { top: auto; bottom: 16px; } }

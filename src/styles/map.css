@@ -142,8 +142,13 @@
 .sp-pin--parking.is-selected .sp-pill-badge { color: var(--sp-pin-parking-selected); }
 .sp-pin--parking.is-highlighted:not(.is-selected) { transform: scale(1.1); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
 
+/* The destination pops when the walk begins, so the change of focus is visible. */
+.sp-pin--destination.is-pop { animation: sp-pop 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes sp-pop { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+
 /* Traveller: dot at the start, vehicle or walker in a badge once moving. */
-.sp-pin--user { transform: translateY(50%); }
+.sp-pin--user, .sp-pin--car { transform: translateY(50%); }
+.sp-pin--car .sp-pin-glyph { background: var(--sp-blue-strong, #164e9c); }
 
 .sp-pin-dot {
   display: block;
@@ -171,4 +176,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sp-pin { transition: none; }
+  .sp-pin--destination.is-pop { animation: none; }
 }

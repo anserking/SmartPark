@@ -256,3 +256,41 @@ def test_recommendations_carry_details_and_rank_closed_places_last():
     assert first['photos'][0]['name'] == PHOTO_NAME
     assert first['photos'][0]['authors'] == [{'name': 'A. Person', 'uri': None}]
     assert second['openingHours'] == {'openNow': False, 'weekdayDescriptions': []}
+
+
+def test_recommendations_include_drive_time_when_available_and_survive_failure():
+    from app.api.parking import get_routes_client
+
+    class Places:
+        async def nearby_parking(self, *args, **kwargs):
+            return (_facility('google/a', 67.0881, 24.8933, 'A'), _facility('google/b', 67.0886, 24.8937, 'B'))
+
+    class Drives:
+        async def drive_times(self, origin, destinations):
+            return [(420.0, 2500.0), None]
+
+    class Broken:
+        async def drive_times(self, origin, destinations):
+            raise GeographicProviderError('Google Routes', 'down', status_code=503)
+
+    def fetch(routes):
+        app.dependency_overrides[get_google_places_client] = lambda: Places()
+        app.dependency_overrides[get_routes_client] = lambda: routes
+        app.dependency_overrides[get_db] = lambda: (yield _EmptyDb())
+        try:
+            with TestClient(app) as client:
+                return client.get('/api/parking/recommendations', params={
+                    'latitude': 24.8933, 'longitude': 67.0881,
+                    'user_latitude': 24.86, 'user_longitude': 67.01,
+                })
+        finally:
+            app.dependency_overrides.clear()
+
+    ok = fetch(Drives()).json()['results']
+    assert ok[0]['userDriveSeconds'] == 420 and ok[0]['userDriveMeters'] == 2500
+    assert ok[1]['userDriveSeconds'] is None
+
+    failed = fetch(Broken())
+    assert failed.status_code == 200
+    assert all(item['userDriveSeconds'] is None for item in failed.json()['results'])
+    assert all(item['userDistanceMeters'] > 0 for item in failed.json()['results'])

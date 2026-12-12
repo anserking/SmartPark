@@ -6,6 +6,15 @@ import type { Coordinate, VehicleType } from '@/types/smartpark';
 
 type Route = Awaited<ReturnType<typeof getRoute>>;
 
+/** What each leg of the trip turned out to be, kept for the arrival summary. */
+export type TripLegs = {
+  drive: { meters: number; seconds: number } | null;
+  walk: { meters: number; seconds: number } | null;
+  startedAt: number | null;
+};
+
+const noLegs = (): TripLegs => ({ drive: null, walk: null, startedAt: null });
+
 /**
  * Requests the driving and walking routes for the active trip and guards against
  * stale responses (the user changing destination, cancelling, or leaving).
@@ -13,6 +22,7 @@ type Route = Awaited<ReturnType<typeof getRoute>>;
 export function useTripRoutes(sourceLocation: Coordinate | null) {
   const [isRouting, setIsRouting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legs, setLegs] = useState<TripLegs>(noLegs);
   const request = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
@@ -21,6 +31,9 @@ export function useTripRoutes(sourceLocation: Coordinate | null) {
     setIsRouting(false);
     setError(null);
   }, []);
+
+  /** Forget the previous trip's legs; called when planning starts over. */
+  const resetLegs = useCallback(() => setLegs(noLegs()), []);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -67,6 +80,11 @@ export function useTripRoutes(sourceLocation: Coordinate | null) {
       (route) => {
         if (useNavigationStore.getState().selectedDestination?.id === destinationId) {
           startDriving(route);
+          setLegs({
+            drive: { meters: route.distanceMeters, seconds: route.durationSeconds },
+            walk: null,
+            startedAt: Date.now(),
+          });
         }
       },
     );
@@ -83,6 +101,10 @@ export function useTripRoutes(sourceLocation: Coordinate | null) {
     void requestRoute('walk', selectedParking.location, selectedDestination.location, (route) => {
       if (useNavigationStore.getState().selectedDestination?.id === destinationId) {
         startWalking(route);
+        setLegs((previous) => ({
+          ...previous,
+          walk: { meters: route.distanceMeters, seconds: route.durationSeconds },
+        }));
       }
     });
   }, [requestRoute]);
@@ -97,5 +119,5 @@ export function useTripRoutes(sourceLocation: Coordinate | null) {
     }
   }, []);
 
-  return { isRouting, error, cancel, startDriving, startWalking, runAction };
+  return { isRouting, error, legs, resetLegs, cancel, startDriving, startWalking, runAction };
 }

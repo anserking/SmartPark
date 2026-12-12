@@ -81,5 +81,5 @@ checked.
 18. [ ] **Deploy the documented MVP** (`documentation-deployment`)
     - Depends on: `post-provider-integration-testing`
     - Deployment documentation and container/static-host configuration are complete.
-    - Hosting target chosen: Netlify frontend and Render backend. Added `render.yaml` and documented required build-time and runtime settings.
-    - Remaining: connect the repository to those hosting accounts, configure production database and provider keys, apply migrations, and verify the public journey.
+    - Hosting target chosen: Vercel monolith (static Vite build plus the FastAPI backend as one Python function, `api/index.py`). `vercel.json`, `requirements.txt`, `.vercelignore` and the required settings are documented in HOW_TO_RUN.md. Netlify and Render configuration was removed.
+    - Remaining: import the repository in Vercel, set the environment variables, run the migrations against the production database, enable the Google APIs for both keys, and verify the public journey.

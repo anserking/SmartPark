@@ -71,6 +71,13 @@ class ParkingRecommendationResponse(BaseModel):
     user_distance_meters: float | None = Field(
         default=None, ge=0, serialization_alias="userDistanceMeters"
     )
+    # Road drive time and distance from the user, when Google could compute them.
+    user_drive_seconds: float | None = Field(
+        default=None, ge=0, serialization_alias="userDriveSeconds"
+    )
+    user_drive_meters: float | None = Field(
+        default=None, ge=0, serialization_alias="userDriveMeters"
+    )
     availability_status: Literal[
         "verified", "unverified", "unavailable", "unknown"
     ] = Field(serialization_alias="availabilityStatus")

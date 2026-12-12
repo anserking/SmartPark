@@ -1,6 +1,8 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 
+import InstallButton from '@/components/InstallButton';
+import OfflineBanner from '@/components/OfflineBanner';
 import ThemeSwitch from '@/components/ThemeSwitch';
 
 export default function Layout() {
@@ -16,8 +18,12 @@ export default function Layout() {
           </span>
           <span className="sp-header-name">SmartPark</span>
         </Link>
-        <ThemeSwitch />
+        <div className="sp-header-actions">
+          <InstallButton className="sp-theme-switch" />
+          <ThemeSwitch />
+        </div>
       </header>
+      <OfflineBanner />
       <main
         className={
           isDashboard

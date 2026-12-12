@@ -44,9 +44,9 @@ const teardrop =
   '<text x="22" y="27" text-anchor="middle">D</text></svg>';
 
 /** The destination: bold while walking, quiet grey while driving to parking. */
-export function createDestinationPin(muted: boolean): HTMLElement {
+export function createDestinationPin(muted: boolean, pop = false): HTMLElement {
   const element = document.createElement('div');
-  element.className = `sp-pin sp-pin--destination${muted ? ' is-muted' : ''}`;
+  element.className = `sp-pin sp-pin--destination${muted ? ' is-muted' : ''}${pop ? ' is-pop' : ''}`;
   element.innerHTML = teardrop;
   return element;
 }
@@ -72,5 +72,18 @@ export function createParkingPin({ rank, distance, selected }: ParkingPinOptions
     text.textContent = distance;
     element.append(text);
   }
+  return element;
+}
+
+/** Where the saved car is parked. */
+export function createCarPin(): HTMLElement {
+  const element = document.createElement('div');
+  element.className = 'sp-pin sp-pin--car';
+  const badge = document.createElement('span');
+  badge.className = 'sp-pin-glyph';
+  badge.setAttribute('role', 'img');
+  badge.setAttribute('aria-label', 'Your parked car');
+  badge.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs.car}</svg>`;
+  element.append(badge);
   return element;
 }

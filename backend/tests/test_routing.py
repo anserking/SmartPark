@@ -144,6 +144,8 @@ def test_route_endpoint_returns_frontend_compatible_response() -> None:
         },
         "distanceMeters": 1450.5,
         "durationSeconds": 420.25,
+        "steps": [],
+        "trafficAware": False,
     }
 
 

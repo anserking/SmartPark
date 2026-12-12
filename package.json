@@ -9,7 +9,8 @@
     "lint": "bunx biome lint --write && bunx tsc --noEmit",
     "format": "bunx biome format --write",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@faker-js/faker": "^9.7.0",
@@ -46,9 +47,11 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/code-frame": "^7.29.0",
     "@biomejs/biome": "1.9.4",
     "@eslint/js": "^9.18.0",
+    "@playwright/test": "^1.65.2",
     "@types/google.maps": "^3.67.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",

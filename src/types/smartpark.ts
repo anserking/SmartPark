@@ -74,6 +74,8 @@ export type ParkingRecommendation = Omit<
   destinationDistanceMeters: number;
   destinationDistanceMethod: 'road' | 'straight_line';
   userDistanceMeters: number | null;
+  userDriveSeconds: number | null;
+  userDriveMeters: number | null;
   rating: number | null;
   ratingCount: number | null;
   openingHours: OpeningHours | null;
@@ -96,6 +98,18 @@ export type AdminParkingSpot = {
   source: string;
 };
 
+export type RouteStep = {
+  instruction: string;
+  /** A second line Google adds, such as a landmark to pass. */
+  detail?: string | null;
+  /** Google maneuver name such as TURN_LEFT; absent for a plain continuation. */
+  maneuver: string | null;
+  distanceMeters: number;
+  durationSeconds: number | null;
+  start: Coordinate;
+  end: Coordinate;
+};
+
 export type RouteResult = {
   geometry: {
     type: 'LineString';
@@ -103,6 +117,9 @@ export type RouteResult = {
   };
   distanceMeters: number;
   durationSeconds: number;
+  steps?: RouteStep[];
+  /** True when the duration already reflects current traffic. */
+  trafficAware?: boolean;
 };
 
 export type NavigationStatus =

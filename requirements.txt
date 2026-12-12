@@ -1,0 +1,10 @@
+# Runtime dependencies for the Vercel Python function (api/index.py).
+# Keep in step with backend/requirements.txt; test-only packages are left out on purpose.
+alembic>=1.14,<2
+fastapi>=0.115,<1
+geoalchemy2>=0.17,<1
+httpx>=0.28,<1
+psycopg[binary]>=3.2,<4
+pydantic-settings>=2.7,<3
+shapely>=2,<3
+sqlalchemy>=2.0,<3

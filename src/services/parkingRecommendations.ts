@@ -27,6 +27,8 @@ const parkingRecommendationSchema: z.ZodType<ParkingRecommendation> = z.object({
   destinationDistanceMeters: z.number().nonnegative(),
   destinationDistanceMethod: z.enum(['road', 'straight_line']),
   userDistanceMeters: z.number().nonnegative().nullable(),
+  userDriveSeconds: z.number().nonnegative().nullable(),
+  userDriveMeters: z.number().nonnegative().nullable(),
   availabilityStatus: z.enum([
     'verified',
     'unverified',

@@ -3,6 +3,7 @@ import { useTheme } from 'next-themes';
 import { Layers, LocateFixed, Minus, Plus } from 'lucide-react';
 
 import {
+  createCarPin,
   createDestinationPin,
   createParkingPin,
   createUserPin,
@@ -42,6 +43,12 @@ type Props = {
   onMapClick?: (location: Coordinate) => void;
   /** Parking option hovered or focused in the list; its pin is emphasised. */
   highlightedSpotId?: string | null;
+  /** Live device position, used to move the traveller and follow them while navigating. */
+  liveLocation?: Coordinate | null;
+  /** Where the saved car is parked, drawn on the home screen. */
+  carLocation?: Coordinate | null;
+  /** Asks the map to move to a place, for example "Show on map" for the parked car. */
+  focusRequest?: { location: Coordinate; nonce: number } | null;
   /** Pixels at the top of the map covered by floating UI; routes are framed below it. */
   topInset?: number;
 };
@@ -54,6 +61,9 @@ export default function GoogleSmartParkMap({
   onSelectSpot,
   onMapClick,
   highlightedSpotId = null,
+  liveLocation = null,
+  carLocation = null,
+  focusRequest = null,
   topInset = 0,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -64,6 +74,8 @@ export default function GoogleSmartParkMap({
   const satelliteRef = useRef(satellite);
   satelliteRef.current = satellite;
   const pinElementsRef = useRef(new Map<string, HTMLElement>());
+  const [following, setFollowing] = useState(true);
+  const followZoomedRef = useRef(false);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -111,6 +123,7 @@ export default function GoogleSmartParkMap({
     if (!libraries || !hostRef.current) return;
     const element = document.createElement('div');
     element.className = 'sp-map-canvas';
+    element.setAttribute('role', 'region');
     element.setAttribute('aria-label', 'Map of destination and parking');
     hostRef.current.append(element);
     const instance = new libraries.maps.Map(element, {
@@ -209,14 +222,17 @@ export default function GoogleSmartParkMap({
     map.panTo(point(userLocation));
   }, [map, userLocation?.latitude, userLocation?.longitude, destinationId]);
 
-  // The traveller stands at the start while planning and driving, at the parking spot once
-  // parked, and is no longer drawn on arrival (the destination pin takes over).
+  // The traveller is the live device position when there is one, otherwise the start while
+  // planning and driving, or the parking spot once parked. On arrival the destination pin takes over.
+  const navigating = status === 'driving' || status === 'walking';
   const traveller =
-    status === 'parked' || status === 'walking'
-      ? (selectedParking?.location ?? userLocation)
-      : status === 'arrived'
-        ? null
-        : userLocation;
+    status === 'arrived'
+      ? null
+      : status === 'parked' || status === 'walking'
+        ? (liveLocation ?? selectedParking?.location ?? userLocation)
+        : status === 'driving'
+          ? (liveLocation ?? userLocation)
+          : userLocation;
   // biome-ignore lint/correctness/useExhaustiveDependencies: primitive coordinates avoid rebuilding the marker for identical positions
   useEffect(() => {
     if (!map || !libraries || !traveller) return;
@@ -239,7 +255,7 @@ export default function GoogleSmartParkMap({
       position: point(selectedDestination.location),
       title: selectedDestination.name,
       // Quiet while driving, prominent for the walk and arrival.
-      content: createDestinationPin(status === 'driving'),
+      content: createDestinationPin(status === 'driving', status === 'parked' || status === 'walking'),
       zIndex: 15,
     });
     return () => {
@@ -303,6 +319,70 @@ export default function GoogleSmartParkMap({
     }
   }, [highlightedSpotId, parkingFacilities, selectedSpotId, selectedParking, status, map]);
 
+  // Follow the traveller while navigating, until the user drags the map away.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new route restarts following
+  useEffect(() => {
+    if (navigating) {
+      setFollowing(true);
+      followZoomedRef.current = false;
+    }
+  }, [navigating, route]);
+
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener('dragstart', () => setFollowing(false));
+    return () => listener.remove();
+  }, [map]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: primitive coordinates avoid re-running for identical positions
+  useEffect(() => {
+    if (!map || !navigating || !following || !liveLocation) return;
+    if (!followZoomedRef.current) {
+      followZoomedRef.current = true;
+      map.setZoom(status === 'walking' ? 18 : 17);
+    }
+    map.panTo(point(liveLocation));
+  }, [map, navigating, following, liveLocation?.latitude, liveLocation?.longitude, status]);
+
+  // Once parked, ease the view toward the destination and the walk ahead.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the status changes to parked
+  useEffect(() => {
+    if (!map || !libraries || status !== 'parked' || !selectedParking || !selectedDestination) return;
+    const bounds = new libraries.core.LatLngBounds();
+    bounds.extend(point(selectedParking.location));
+    bounds.extend(point(selectedDestination.location));
+    map.fitBounds(bounds, {
+      top: topInsetRef.current + FRAME_PADDING,
+      right: FRAME_PADDING,
+      bottom: FRAME_PADDING,
+      left: FRAME_PADDING,
+    });
+  }, [map, libraries, status]);
+
+  // The saved car, on the home screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: primitive coordinates avoid rebuilding the marker
+  useEffect(() => {
+    if (!map || !libraries || !carLocation) return;
+    const marker = new libraries.marker.AdvancedMarkerElement({
+      map,
+      position: point(carLocation),
+      title: 'Your parked car',
+      content: createCarPin(),
+      zIndex: 11,
+    });
+    return () => {
+      marker.map = null;
+    };
+  }, [map, libraries, carLocation?.latitude, carLocation?.longitude]);
+
+  const focusNonce = focusRequest?.nonce;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new nonce is the trigger
+  useEffect(() => {
+    if (!map || !focusRequest) return;
+    map.setZoom(17);
+    map.panTo(point(focusRequest.location));
+  }, [map, focusNonce]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: draws only when the route or theme changes; the pins to include are read from the store
   useEffect(() => {
     if (!map || !libraries || !route?.geometry.coordinates.length) return;
@@ -339,9 +419,13 @@ export default function GoogleSmartParkMap({
   }, [map, libraries, route, status, isDark]);
 
   const zoomBy = (delta: number) => map?.setZoom((map.getZoom() ?? 13) + delta);
+  const resumeTarget = navigating ? liveLocation : null;
   const recenter = () => {
-    if (!map || !userLocation) return;
-    map.panTo(point(userLocation));
+    if (!map) return;
+    const target = resumeTarget ?? userLocation;
+    if (!target) return;
+    setFollowing(true);
+    map.panTo(point(target));
     if ((map.getZoom() ?? 0) < 15) map.setZoom(16);
   };
 
@@ -382,9 +466,18 @@ export default function GoogleSmartParkMap({
         <button
           type="button"
           className="sp-map-control"
-          aria-label="Centre on the starting point"
-          title={userLocation ? 'Centre on the starting point' : 'No starting point yet'}
-          disabled={!userLocation}
+          aria-label={resumeTarget ? 'Re-centre on your position' : 'Centre on the starting point'}
+          aria-pressed={resumeTarget ? following : undefined}
+          title={
+            resumeTarget
+              ? following
+                ? 'Following your position'
+                : 'Re-centre on your position'
+              : userLocation
+                ? 'Centre on the starting point'
+                : 'No starting point yet'
+          }
+          disabled={!userLocation && !resumeTarget}
           onClick={recenter}
         >
           <LocateFixed aria-hidden="true" />

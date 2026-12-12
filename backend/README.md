@@ -120,6 +120,14 @@ HTTPS in production and rotate the key if it is exposed.
 Set `GOOGLE_MAPS_API_KEY` in the backend `.env` file. The key is sent only
 from the backend and is never returned to the frontend.
 
+`POST /api/routes/{mode}` returns `steps` (instruction, optional second line, maneuver, distance,
+start and end) and `trafficAware`. Car and bike requests use `TRAFFIC_AWARE` routing, so their
+duration reflects current traffic; walking does not.
+
+Recommendations also try one batched Routes matrix request for the user's drive time to each
+option (`userDriveSeconds`, `userDriveMeters`). It needs the Routes matrix method to be enabled for
+the key; when it fails, those fields are null and the response is otherwise unchanged.
+
 `POST /api/routes/{mode}` accepts `car`, `bike`, or `walk`:
 
 ```json
